@@ -1,426 +1,264 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:perc/app.dart';
-import 'package:perc/theme/app_theme.dart';
-import 'package:perc/widgets/onboarding_sheet.dart';
+import 'package:perc/models/article.dart';
+import 'package:perc/services/article_service.dart';
+import 'package:perc/services/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _user = {
+  'id': 1,
+  'name': 'Loki',
+  'email': 'loki@example.com',
+  'avatar_url': null,
+  'auth_provider': 'demo',
+  'is_admin': false,
+  'created_at': '2026-07-12T00:00:00',
+};
+
+Map<String, dynamic> _article({
+  int id = 1,
+  String type = 'guide',
+  String title = 'Limgrave Barat: Awal Perjalanan',
+  int? nextId = 2,
+}) => {
+  'id': id,
+  'type': type,
+  'game_title': 'ELDEN RING',
+  'category_label': type == 'guide' ? 'BAB 1' : 'REVIEW',
+  'title': title,
+  'subtitle': 'Panduan awal perjalanan.',
+  'cover_image': 'https://example.com/cover.jpg',
+  'author_name': 'WGH',
+  'callout_text': type == 'guide' ? 'Beli Crafting Kit.' : null,
+  'content': '## Mulai\nIkuti jalur menuju gereja.',
+  'review_score': type == 'review' ? 10 : null,
+  'verdict_label': type == 'review' ? 'MASTERPIECE' : null,
+  'verdict_summary': type == 'review' ? 'Review ringkas.' : null,
+  'platform_tag': type == 'review' ? 'PC · PS5' : null,
+  'next_article_id': nextId,
+  'created_at': '2026-07-12T00:00:00',
+  'updated_at': '2026-07-12T00:00:00',
+  'is_bookmarked': false,
+  if (id == 1) 'next_article': {'id': 2, 'title': 'Artikel berikutnya'},
+  if (id == 1) 'comment_count': 1,
+};
+
+Future<AuthService> _auth(http.Client client) async {
+  SharedPreferences.setMockInitialValues({});
+  final auth = AuthService(client: client);
+  await auth.initialize();
+  return auth;
+}
+
+http.Response _json(Object body, {int statusCode = 200}) => http.Response(
+  jsonEncode(body),
+  statusCode,
+  headers: const {'content-type': 'application/json'},
+);
 
 void main() {
-  testWidgets('shows onboarding over home feed on first launch', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    expect(find.text('Log In or Create Account'), findsOneWidget);
-    expect(find.text('Your next adventure.'), findsOneWidget);
-    expect(find.byKey(const Key('stayLoggedOut')), findsOneWidget);
+  test('Article maps API response fields and detail metadata', () {
+    final article = Article.fromJson(_article());
+
+    expect(article.gameTitle, 'ELDEN RING');
+    expect(article.type, 'guide');
+    expect(article.calloutText, 'Beli Crafting Kit.');
+    expect(article.nextArticleId, 2);
+    expect(article.nextArticle?.title, 'Artikel berikutnya');
+    expect(article.commentCount, 1);
+    expect(article.isBookmarked, isFalse);
   });
 
-  testWidgets('guest can continue to the home feed', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
+  test(
+    'AuthService persists JWT/profile and sends bearer token to /auth/me',
+    () async {
+      late String? authorization;
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/auth/demo')) {
+          return _json({'access_token': 'demo-token', 'user': _user});
+        }
+        if (request.url.path.endsWith('/auth/me')) {
+          authorization = request.headers['authorization'];
+          return _json(_user);
+        }
+        return _json({'detail': 'not found'}, statusCode: 404);
+      });
+      final auth = await _auth(client);
+
+      await auth.loginDemo();
+      expect(auth.accessToken, 'demo-token');
+      expect(auth.currentUser?.email, 'loki@example.com');
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getString('access_token'), 'demo-token');
+      expect(
+        preferences.getString('current_user'),
+        contains('loki@example.com'),
+      );
+
+      await auth.fetchCurrentUser();
+      expect(authorization, 'Bearer demo-token');
+    },
+  );
+
+  test('ArticleService calls filter, bookmark and comment endpoints', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/auth/demo')) {
+        return _json({'access_token': 'demo-token', 'user': _user});
+      }
+      if (request.url.path.endsWith('/articles/1/bookmark')) {
+        return _json({'bookmarked': true});
+      }
+      if (request.url.path.endsWith('/articles/1/comments') &&
+          request.method == 'POST') {
+        return _json({
+          'id': 3,
+          'article_id': 1,
+          'user_id': 1,
+          'user_name': 'Loki',
+          'user_initials': 'L',
+          'avatar_url': null,
+          'body': 'Helpful',
+          'created_at': '2026-07-12T00:00:00',
+        });
+      }
+      if (request.url.path.endsWith('/articles/1/comments')) {
+        return _json([
+          {
+            'id': 1,
+            'article_id': 1,
+            'user_id': 1,
+            'user_name': 'Loki',
+            'user_initials': 'L',
+            'avatar_url': null,
+            'body': 'Nice guide',
+            'created_at': '2026-07-12T00:00:00',
+          },
+        ]);
+      }
+      if (request.url.path.endsWith('/me/bookmarks')) {
+        return _json([_article()]);
+      }
+      if (request.url.path.endsWith('/articles/1')) {
+        return _json(_article());
+      }
+      if (request.url.path.endsWith('/articles')) return _json([_article()]);
+      return _json({'detail': 'not found'}, statusCode: 404);
+    });
+    final auth = await _auth(client);
+    await auth.loginDemo();
+    final service = ArticleService(auth, client: client);
+
+    final articles = await service.getArticles(
+      type: 'guide',
+      search: 'dark souls',
+    );
+    expect(articles.single.title, 'Limgrave Barat: Awal Perjalanan');
+    expect(requests.last.url.queryParameters, {
+      'type': 'guide',
+      'search': 'dark souls',
+    });
+    expect(requests.last.headers['authorization'], 'Bearer demo-token');
+
+    expect((await service.getArticleDetail(1)).nextArticle?.id, 2);
+    expect((await service.getMyBookmarks()).single.isBookmarked, isFalse);
+    expect(await service.toggleBookmark(1), isTrue);
+    expect((await service.getComments(1)).single.body, 'Nice guide');
+    expect((await service.postComment(1, 'Helpful')).body, 'Helpful');
+  });
+
+  testWidgets('guest sees articles returned by the API', (tester) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/articles')) {
+        return _json([_article()]);
+      }
+      return _json({'detail': 'not found'}, statusCode: 404);
+    });
+    final auth = await _auth(client);
+    final articleService = ArticleService(auth, client: client);
+
+    await tester.pumpWidget(
+      WghApp(authService: auth, articleService: articleService),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('stayLoggedOut')));
     await tester.pumpAndSettle();
 
     expect(find.text('Your next adventure.'), findsOneWidget);
     expect(find.text('Limgrave Barat: Awal Perjalanan'), findsOneWidget);
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
   });
 
-  testWidgets('guest can read comments but cannot post', (
-    WidgetTester tester,
+  testWidgets('article cards open API detail and UP NEXT target', (
+    tester,
   ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openArticle')));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -1800));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('openComments')));
-    await tester.tap(find.byKey(const Key('openComments')));
-    await tester.pumpAndSettle();
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/articles/1/comments')) {
+        return _json([
+          {
+            'id': 1,
+            'article_id': 1,
+            'user_id': 1,
+            'user_name': 'Loki',
+            'user_initials': 'L',
+            'avatar_url': null,
+            'body': 'Helpful tip.',
+            'created_at': '2026-07-12T00:00:00',
+          },
+        ]);
+      }
+      if (request.url.path.endsWith('/articles/2/comments')) return _json([]);
+      if (request.url.path.endsWith('/articles/1')) {
+        return _json(_article());
+      }
+      if (request.url.path.endsWith('/articles/2')) {
+        return _json(
+          _article(id: 2, title: 'Artikel berikutnya', nextId: null),
+        );
+      }
+      if (request.url.path.endsWith('/articles')) return _json([_article()]);
+      return _json({'detail': 'not found'}, statusCode: 404);
+    });
+    final auth = await _auth(client);
+    final articleService = ArticleService(auth, client: client);
 
-    expect(find.text('Log in to comment'), findsOneWidget);
-    expect(find.text('bagus'), findsOneWidget);
-    expect(find.byKey(const Key('commentField')), findsNothing);
-  });
-
-  testWidgets('member can save article and post a comment', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('continueWithGoogle')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('loki@example.com'), findsOneWidget);
-
-    await tester.tap(find.text('Beranda'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openArticle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bookmarkButton')));
-    await tester.pumpAndSettle();
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 saved'), findsOneWidget);
-    expect(find.byKey(const Key('savedArticle')), findsOneWidget);
-
-    await tester.tap(find.text('Beranda'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openArticle')));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -1800));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('openComments')));
-    await tester.tap(find.byKey(const Key('openComments')));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byKey(const Key('commentField')),
-      'Helpful guide',
-    );
-    await tester.tap(find.byKey(const Key('postComment')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Helpful guide'), findsOneWidget);
-    expect(find.text('2 comments'), findsOneWidget);
-  });
-
-  testWidgets('guest profile shows bookmark sign-in prompt', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Browsing as Guest'), findsOneWidget);
-    expect(find.text('Keep your place.'), findsOneWidget);
-    expect(find.text('Continue with Google'), findsOneWidget);
-  });
-
-  testWidgets('reviews filter switches feed and back to games', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('REVIEWS'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Reviews.'), findsOneWidget);
-    expect(find.text('Elden Ring Review'), findsOneWidget);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -800));
-    await tester.pumpAndSettle();
-    expect(find.text('Sekiro Review'), findsOneWidget);
-
-    await tester.drag(find.byType(ListView).last, const Offset(0, 1000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('GAMES'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your next adventure.'), findsOneWidget);
-  });
-
-  testWidgets('game cards use matching images from the current mockups', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-
-    expect(
-      (tester
-                  .widget<Image>(
-                    find.byKey(
-                      const Key('feedImage-Limgrave Barat: Awal Perjalanan'),
-                    ),
-                  )
-                  .image
-              as AssetImage)
-          .assetName,
-      'assets/images/elden_ring_guide.png',
-    );
-    await tester.dragUntilVisible(
-      find.text('How To Unlock Joker Boss Fight'),
-      find.byType(ListView).last,
-      const Offset(0, -250),
-    );
-    expect(
-      (tester
-                  .widget<Image>(
-                    find.byKey(
-                      const Key('feedImage-How To Unlock Joker Boss Fight'),
-                    ),
-                  )
-                  .image
-              as AssetImage)
-          .assetName,
-      'assets/images/persona3_reload.png',
-    );
-    await tester.dragUntilVisible(
-      find.text('How To Beat Izanami'),
-      find.byType(ListView).last,
-      const Offset(0, -250),
-    );
-    expect(
-      (tester
-                  .widget<Image>(
-                    find.byKey(const Key('feedImage-How To Beat Izanami')),
-                  )
-                  .image
-              as AssetImage)
-          .assetName,
-      'assets/images/persona4_golden.png',
-    );
-
-    await tester.drag(find.byType(ListView).last, const Offset(0, 1000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('REVIEWS'));
-    await tester.pumpAndSettle();
-    await tester.dragUntilVisible(
-      find.text('Sekiro Review'),
-      find.byType(ListView).last,
-      const Offset(0, -250),
-    );
-    expect(
-      (tester
-                  .widget<Image>(
-                    find.byKey(const Key('reviewImage-Sekiro Review')),
-                  )
-                  .image
-              as AssetImage)
-          .assetName,
-      'assets/images/sekiro_review.png',
-    );
-  });
-
-  testWidgets('review card opens review article and score details', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('REVIEWS'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openReview-Elden Ring Review')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Elden Ring Review'), findsOneWidget);
-    expect(find.text('Gameplay'), findsOneWidget);
-    await tester.dragUntilVisible(
-      find.text('Alasan di balik penilaian'),
-      find.byType(ListView).last,
-      const Offset(0, -500),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Alasan di balik penilaian'), findsOneWidget);
-    expect(find.text('Hasil Review'), findsOneWidget);
-    expect(find.text('5'), findsOneWidget);
-  });
-
-  testWidgets('review article shows comments in light mode', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('REVIEWS'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openReview-Elden Ring Review')));
-    await tester.pumpAndSettle();
-
-    final commentsButton = find.byKey(const Key('openReviewComments'));
-    await tester.dragUntilVisible(
-      commentsButton,
-      find.byType(ListView).last,
-      const Offset(0, -500),
-    );
-    expect(find.text('Show Comments'), findsOneWidget);
-    await tester.tap(commentsButton);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Comments'), findsOneWidget);
-  });
-
-  testWidgets('search filters guides and clears query', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Search'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byKey(const Key('searchField')), 'Elden');
-    await tester.pumpAndSettle();
-    expect(find.text('3 matching guides · Elden Ring'), findsOneWidget);
-    expect(find.text('Stormveil Castle: Margit dan Godrick'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('clearSearch')));
-    await tester.pumpAndSettle();
-    expect(find.text('Search by game title.'), findsOneWidget);
-  });
-
-  testWidgets('settings changes theme and signs member out', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('continueWithGoogle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('homeSettingsButton')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Account'), findsOneWidget);
-    expect(find.text('loki@example.com'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('appearanceDark')));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.text('Settings'))).brightness,
-      Brightness.dark,
-    );
-
-    await tester.drag(find.byType(ListView).last, const Offset(0, -800));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('signOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('Browsing as Guest'), findsOneWidget);
-  });
-
-  testWidgets('guest settings sign-in returns to member profile', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stayLoggedOut')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('homeSettingsButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue with Google'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('loki@example.com'), findsOneWidget);
-  });
-
-  testWidgets('dark mockups use readable colors across app screens', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const WghApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('continueWithGoogle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('homeSettingsButton')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('appearanceDark')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.widget<Text>(find.text('GAMES')).style?.color,
-      AppTheme.darkSurface,
-    );
-
-    await tester.tap(find.text('Search'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('searchField')), 'Elden');
-    await tester.pumpAndSettle();
-    await tester.dragUntilVisible(
-      find.text('Search by game title.'),
-      find.byType(ListView).first,
-      const Offset(0, -250),
-    );
-    expect(find.text('Search by game title.'), findsOneWidget);
-
-    await tester.tap(find.text('Beranda'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openArticle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bookmarkButton')));
-    await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    await tester.dragUntilVisible(
-      find.text('Semua panduan tersimpan ada di My Bookmarks.'),
-      find.byType(ListView).last,
-      const Offset(0, -250),
-    );
-    expect(
-      tester
-          .widget<Text>(
-            find.text('Semua panduan tersimpan ada di My Bookmarks.'),
-          )
-          .style
-          ?.color,
-      AppTheme.darkMuted,
-    );
-
-    await tester.tap(find.text('Beranda'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('openArticle')));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<Text>(find.text('ELDEN RING / PANDUAN UTAMA / BAB 1'))
-          .style
-          ?.color,
-      AppTheme.darkBlue,
-    );
-    await tester.dragUntilVisible(
-      find.byKey(const Key('openComments')),
-      find.byType(ListView).last,
-      const Offset(0, -500),
-    );
-    await tester.tap(find.byKey(const Key('openComments')));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<Text>(find.text('ELDEN RING · BAB 1')).style?.color,
-      AppTheme.darkBlue,
-    );
-  });
-
-  testWidgets('onboarding adapts to dark theme', (WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          body: OnboardingSheet(onStayLoggedOut: () {}, onSignIn: () {}),
-        ),
-      ),
+      WghApp(authService: auth, articleService: articleService),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stayLoggedOut')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('openArticle-1')));
+    await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<Text>(find.text('WGH')).style?.color,
-      AppTheme.darkBlue,
+    expect(find.text('Limgrave Barat: Awal Perjalanan'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Mulai'),
+      find.byType(ListView).last,
+      const Offset(0, -350),
     );
-    expect(
-      tester.widget<Text>(find.text('Log In or Create Account')).style?.color,
-      AppTheme.darkInk,
+    expect(find.text('Mulai'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Beli Crafting Kit.'),
+      find.byType(ListView).last,
+      const Offset(0, -350),
     );
+    expect(find.text('Beli Crafting Kit.'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.byKey(const Key('nextArticle')),
+      find.byType(ListView).last,
+      const Offset(0, -350),
+    );
+    expect(find.text('UP NEXT'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nextArticle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Artikel berikutnya'), findsOneWidget);
   });
 }

@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pymysql
+cryptography
+pydantic
+python-jose[cryptography]
+python-multipart
+sqladmin
+itsdangerous
+qdrant-client
+fastembed
+google-auth
+requests
+greenlet

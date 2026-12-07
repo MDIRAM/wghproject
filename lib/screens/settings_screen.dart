@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../models/user.dart';
 import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
-    required this.isMember,
+    required this.user,
     required this.isDark,
     required this.onSignIn,
+    required this.onDemoLogin,
     required this.onSignOut,
     required this.onThemeChanged,
   });
 
-  final bool isMember;
+  final User? user;
   final bool isDark;
   final VoidCallback onSignIn;
+  final VoidCallback onDemoLogin;
   final VoidCallback onSignOut;
   final ValueChanged<bool> onThemeChanged;
+  bool get isMember => user != null;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,7 @@ class SettingsScreen extends StatelessWidget {
                   if (isMember) ...[
                     const _SectionLabel('Account'),
                     const SizedBox(height: 17),
-                    const _MemberAccount(),
+                    _MemberAccount(user: user!),
                     const SizedBox(height: 26),
                   ] else ...[
                     const _SectionLabel('Login'),
@@ -94,6 +98,15 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: onDemoLogin,
+                        child: const Text('Continue as loki (Demo)'),
+                      ),
+                    ),
                     const SizedBox(height: 26),
                   ],
                   Divider(height: 1, color: AppTheme.borderFor(context)),
@@ -118,10 +131,7 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  _AppearancePicker(
-                    isDark: isDark,
-                    onChanged: onThemeChanged,
-                  ),
+                  _AppearancePicker(isDark: isDark, onChanged: onThemeChanged),
                   const SizedBox(height: 14),
                   Text(
                     'Light is the default. Dark Mode is optional.',
@@ -148,9 +158,7 @@ class SettingsScreen extends StatelessWidget {
                         onPressed: onSignOut,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.inkFor(context),
-                          side: BorderSide(
-                            color: AppTheme.borderFor(context),
-                          ),
+                          side: BorderSide(color: AppTheme.borderFor(context)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -200,7 +208,9 @@ class SettingsScreen extends StatelessWidget {
 }
 
 class _MemberAccount extends StatelessWidget {
-  const _MemberAccount();
+  const _MemberAccount({required this.user});
+
+  final User user;
 
   @override
   Widget build(BuildContext context) {
@@ -211,23 +221,28 @@ class _MemberAccount extends StatelessWidget {
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? AppTheme.darkRaised
               : const Color(0xFFEDF3FF),
-          child: Text(
-            'L',
-            style: TextStyle(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppTheme.darkBlue
-                  : AppTheme.blue,
-              fontSize: 23,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          backgroundImage: user.avatarUrl == null
+              ? null
+              : NetworkImage(user.avatarUrl!),
+          child: user.avatarUrl == null
+              ? Text(
+                  user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.darkBlue
+                        : AppTheme.blue,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
+              : null,
         ),
         SizedBox(width: 15),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'loki',
+              user.name,
               style: TextStyle(
                 color: AppTheme.inkFor(context),
                 fontSize: 22,
@@ -236,12 +251,12 @@ class _MemberAccount extends StatelessWidget {
             ),
             SizedBox(height: 3),
             Text(
-              'loki@example.com',
+              user.email,
               style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 13),
             ),
             SizedBox(height: 3),
             Text(
-              'Demo account · loki',
+              '${user.authProvider == 'demo' ? 'Demo account' : 'Member'} · ${user.authProvider}',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? AppTheme.darkBlue
@@ -321,12 +336,12 @@ class _AppearanceChoice extends StatelessWidget {
           decoration: selected
               ? BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
-                    border: Border.all(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppTheme.darkBlue
-                          : AppTheme.blue,
-                      width: 1.5,
-                    ),
+                  border: Border.all(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.darkBlue
+                        : AppTheme.blue,
+                    width: 1.5,
+                  ),
                   borderRadius: BorderRadius.circular(9),
                 )
               : null,
@@ -405,16 +420,10 @@ class _LegalRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(
-              color: AppTheme.inkFor(context),
-              fontSize: 14,
-            ),
+            style: TextStyle(color: AppTheme.inkFor(context), fontSize: 14),
           ),
           const Spacer(),
-          Icon(
-            Icons.chevron_right,
-            color: AppTheme.mutedFor(context),
-          ),
+          Icon(Icons.chevron_right, color: AppTheme.mutedFor(context)),
         ],
       ),
     );

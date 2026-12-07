@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../models/article.dart';
+import '../models/user.dart';
+import '../services/article_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/article_card.dart';
 import 'home_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
-    required this.isMember,
-    required this.isBookmarked,
+    required this.user,
+    required this.articleService,
+    required this.refreshVersion,
     required this.onSignIn,
     required this.onOpenArticle,
     required this.onOpenSettings,
@@ -15,29 +20,129 @@ class ProfileScreen extends StatelessWidget {
     required this.selectedTab,
   });
 
-  final bool isMember;
-  final bool isBookmarked;
+  final User? user;
+  final ArticleService articleService;
+  final int refreshVersion;
   final VoidCallback onSignIn;
-  final VoidCallback onOpenArticle;
+  final ValueChanged<int> onOpenArticle;
   final VoidCallback onOpenSettings;
   final ValueChanged<int> onSelectTab;
   final int selectedTab;
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  Future<List<Article>>? _bookmarks;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBookmarks();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user?.id != widget.user?.id ||
+        oldWidget.refreshVersion != widget.refreshVersion) {
+      _loadBookmarks();
+    }
+  }
+
+  void _loadBookmarks() {
+    _bookmarks = widget.user == null
+        ? null
+        : widget.articleService.getMyBookmarks();
+  }
+
+  Future<void> _refreshBookmarks() async {
+    final request = widget.articleService.getMyBookmarks();
+    setState(() => _bookmarks = request);
+    try {
+      await request;
+    } catch (_) {
+      // FutureBuilder displays the request error in the bookmark list.
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final user = widget.user;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            _ProfileHeader(onOpenSettings: onOpenSettings),
+            _ProfileHeader(onOpenSettings: widget.onOpenSettings),
             Divider(height: 1, color: AppTheme.borderFor(context)),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
                 children: [
-                  _AccountSummary(isMember: isMember),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 27,
+                        backgroundImage: user?.avatarUrl == null
+                            ? null
+                            : NetworkImage(user!.avatarUrl!),
+                        child: user?.avatarUrl == null
+                            ? Icon(
+                                user == null
+                                    ? Icons.person_outline
+                                    : Icons.person,
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? AppTheme.darkBlue
+                                    : AppTheme.blue,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user?.name ?? 'Browsing as Guest',
+                              style: TextStyle(
+                                color: AppTheme.inkFor(context),
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              user?.email ?? 'You are logged out',
+                              style: TextStyle(
+                                color: AppTheme.mutedFor(context),
+                                fontSize: 13,
+                              ),
+                            ),
+                            if (user != null) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                '${user.authProvider == 'demo' ? 'Demo account' : 'Member'} · ${user.authProvider}',
+                                style: TextStyle(
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? AppTheme.darkBlue
+                                      : AppTheme.blue,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 25),
                   Divider(height: 1, color: AppTheme.borderFor(context)),
                   const SizedBox(height: 26),
@@ -52,32 +157,17 @@ class ProfileScreen extends StatelessWidget {
                           letterSpacing: -0.5,
                         ),
                       ),
-                      const Spacer(),
-                      if (isMember && isBookmarked)
-                        Text(
-                          '1 saved',
-                          style: TextStyle(
-                            color: AppTheme.mutedFor(context),
-                            fontSize: 12,
-                          ),
-                        ),
                     ],
                   ),
                   const SizedBox(height: 18),
-                  if (isMember && isBookmarked)
-                    _SavedArticleCard(onTap: onOpenArticle)
+                  if (user == null)
+                    _EmptyBookmarks(onSignIn: widget.onSignIn)
                   else
-                    _EmptyBookmarks(isMember: isMember, onSignIn: onSignIn),
-                  if (isMember && isBookmarked) ...[
-                    const SizedBox(height: 28),
-                    Text(
-                      'Semua panduan tersimpan ada di My Bookmarks.',
-                      style: TextStyle(
-                        color: AppTheme.mutedFor(context),
-                        fontSize: 13,
-                      ),
+                    _BookmarkList(
+                      future: _bookmarks!,
+                      onRefresh: _refreshBookmarks,
+                      onOpenArticle: widget.onOpenArticle,
                     ),
-                  ],
                 ],
               ),
             ),
@@ -85,8 +175,8 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: AppBottomNavigation(
-        selectedTab: selectedTab,
-        onSelectTab: onSelectTab,
+        selectedTab: widget.selectedTab,
+        onSelectTab: widget.onSelectTab,
       ),
     );
   }
@@ -98,325 +188,161 @@ class _ProfileHeader extends StatelessWidget {
   final VoidCallback onOpenSettings;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 62,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(
-          children: [
-            Text(
-              'PROFILE',
-              style: TextStyle(
-                color: AppTheme.inkFor(context),
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
+  Widget build(BuildContext context) => SizedBox(
+    height: 62,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Text(
+            'PROFILE',
+            style: TextStyle(
+              color: AppTheme.inkFor(context),
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
-            const Spacer(),
-            IconButton(
-              key: const Key('profileSettingsButton'),
-              onPressed: onOpenSettings,
-              tooltip: 'Settings',
-              icon: Icon(
-                Icons.settings_outlined,
-                color: AppTheme.inkFor(context),
-                size: 23,
-              ),
+          ),
+          const Spacer(),
+          IconButton(
+            key: const Key('profileSettingsButton'),
+            onPressed: onOpenSettings,
+            tooltip: 'Settings',
+            icon: Icon(
+              Icons.settings_outlined,
+              color: AppTheme.inkFor(context),
+              size: 23,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
-class _AccountSummary extends StatelessWidget {
-  const _AccountSummary({required this.isMember});
+class _BookmarkList extends StatelessWidget {
+  const _BookmarkList({
+    required this.future,
+    required this.onRefresh,
+    required this.onOpenArticle,
+  });
 
-  final bool isMember;
+  final Future<List<Article>> future;
+  final Future<void> Function() onRefresh;
+  final ValueChanged<int> onOpenArticle;
 
   @override
-  Widget build(BuildContext context) {
-    if (!isMember) {
-      return Row(
+  Widget build(BuildContext context) => FutureBuilder<List<Article>>(
+    future: future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting &&
+          !snapshot.hasData) {
+        return const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (snapshot.hasError || !snapshot.hasData) {
+        return Column(
+          children: [
+            Text(
+              'Bookmark tidak dapat dimuat.\n${snapshot.error ?? ''}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.mutedFor(context)),
+            ),
+            TextButton(onPressed: onRefresh, child: const Text('Coba lagi')),
+          ],
+        );
+      }
+      final articles = snapshot.data!;
+      if (articles.isEmpty) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 22),
+          child: Text(
+            'Belum ada artikel tersimpan.',
+            style: TextStyle(color: AppTheme.mutedFor(context)),
+          ),
+        );
+      }
+      return Column(
         children: [
-          _ProfileAvatar(isMember: false),
-          SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Browsing as Guest',
-                style: TextStyle(
-                  color: AppTheme.inkFor(context),
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'You are logged out',
-                style: TextStyle(
-                  color: AppTheme.mutedFor(context),
-                  fontSize: 13,
-                ),
-              ),
-            ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${articles.length} saved',
+              style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final article in articles) ...[
+            ArticleCard(
+              article: article,
+              onTap: () => onOpenArticle(article.id),
+            ),
+            const SizedBox(height: 16),
+          ],
+          TextButton.icon(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Refresh bookmarks'),
           ),
         ],
       );
-    }
-
-    return Row(
-      children: [
-        _ProfileAvatar(isMember: true),
-        SizedBox(width: 16),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'loki',
-              style: TextStyle(
-                color: AppTheme.inkFor(context),
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: 3),
-            Text(
-              'loki@example.com',
-              style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 13),
-            ),
-            SizedBox(height: 3),
-            Text(
-              'Demo account · loki',
-              style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppTheme.darkBlue
-                    : AppTheme.blue,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.isMember});
-
-  final bool isMember;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 54,
-      height: 54,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppTheme.darkRaised
-            : const Color(0xFFEDF3FF),
-        shape: BoxShape.circle,
-      ),
-      child: isMember
-          ? Text(
-              'L',
-              style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppTheme.darkBlue
-                    : AppTheme.blue,
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-          : Icon(
-              Icons.person_outline,
-              color: AppTheme.mutedFor(context),
-              size: 27,
-            ),
-    );
-  }
+    },
+  );
 }
 
 class _EmptyBookmarks extends StatelessWidget {
-  const _EmptyBookmarks({required this.isMember, required this.onSignIn});
+  const _EmptyBookmarks({required this.onSignIn});
 
-  final bool isMember;
   final VoidCallback onSignIn;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 30, 20, 30),
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppTheme.darkRaised
-            : const Color(0xFFF3F5F8),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppTheme.darkSurface
-                  : const Color(0xFFEDF3FF),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.bookmark_border,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppTheme.darkBlue
-                  : AppTheme.blue,
-              size: 27,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            isMember ? 'No bookmarks yet.' : 'Keep your place.',
-            style: TextStyle(
-              color: AppTheme.inkFor(context),
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            isMember ? 'Simpan panduan favorit untuk melihatnya di sini.' : 'Masuk dengan Google untuk menyimpan panduan dan melihat My Bookmarks Anda.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppTheme.mutedFor(context),
-              fontSize: 14,
-              height: 1.55,
-            ),
-          ),
-          if (!isMember) ...[
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton.icon(
-                onPressed: onSignIn,
-                icon: const Text(
-                  'G',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                label: const Text(
-                  'Continue with Google',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.blue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 17),
-            Text(
-              'Tetap bisa membaca tanpa login.',
-              style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 12),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SavedArticleCard extends StatelessWidget {
-  const _SavedArticleCard({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      key: const Key('savedArticle'),
-      onTap: onTap,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(20, 30, 20, 30),
+    decoration: BoxDecoration(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? AppTheme.darkRaised
+          : const Color(0xFFF3F5F8),
       borderRadius: BorderRadius.circular(14),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: AppTheme.raisedFor(context),
-          border: Border.all(color: AppTheme.borderFor(context)),
-          borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      children: [
+        Icon(
+          Icons.bookmark_border,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? AppTheme.darkBlue
+              : AppTheme.blue,
+          size: 40,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Image.asset(
-              'assets/images/elden_ring_guide.png',
-              height: 166,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 15, 15, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'ELDEN RING · BAB 1',
-                        style: TextStyle(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? AppTheme.darkBlue
-                              : AppTheme.blue,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      Spacer(),
-                      Icon(
-                        Icons.bookmark,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? AppTheme.darkBlue
-                            : AppTheme.blue,
-                        size: 19,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Limgrave Barat: Awal Perjalanan',
-                    style: TextStyle(
-                      color: AppTheme.inkFor(context),
-                      fontSize: 20,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    'Saved to My Bookmarks',
-                    style: TextStyle(
-                      color: AppTheme.mutedFor(context),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: 16),
+        Text(
+          'Keep your place.',
+          style: TextStyle(
+            color: AppTheme.inkFor(context),
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 12),
+        Text(
+          'Masuk untuk menyimpan panduan dan melihat My Bookmarks Anda.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppTheme.mutedFor(context),
+            fontSize: 14,
+            height: 1.55,
+          ),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: FilledButton(
+            onPressed: onSignIn,
+            child: const Text('Continue with Google'),
+          ),
+        ),
+      ],
+    ),
+  );
 }

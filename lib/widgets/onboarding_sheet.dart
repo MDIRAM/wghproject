@@ -7,10 +7,12 @@ class OnboardingSheet extends StatelessWidget {
     super.key,
     required this.onStayLoggedOut,
     required this.onSignIn,
+    this.onDemoLogin,
   });
 
   final VoidCallback onStayLoggedOut;
   final VoidCallback onSignIn;
+  final VoidCallback? onDemoLogin;
 
   @override
   Widget build(BuildContext context) {
@@ -22,9 +24,7 @@ class OnboardingSheet extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(20),
-          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -95,6 +95,26 @@ class OnboardingSheet extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton(
+                key: const Key('demoLogin'),
+                onPressed: onDemoLogin,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.inkFor(context),
+                  side: BorderSide(color: AppTheme.borderFor(context)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Continue as loki (Demo)',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),

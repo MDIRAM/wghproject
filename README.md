@@ -1,18 +1,16 @@
-# perc
+# WGH Entertainment
 
-A new Flutter project.
+## Menjalankan aplikasi
 
-## Getting Started
+1. Jalankan backend dari `wgh-backend/` sesuai petunjuk di [README backend](./wgh-backend/README.md).
+2. Jalankan `flutter pub get`.
+3. Jalankan aplikasi dengan `flutter run`.
 
-This project is a starting point for a Flutter application.
+URL API diatur di `lib/core/api_config.dart`: Android Emulator memakai
+`http://10.0.2.2:8000/api/v1`; Web dan desktop memakai
+`http://localhost:8000/api/v1`. Untuk perangkat fisik, sesuaikan alamat host
+agar menunjuk ke mesin backend.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-# wghproject
+Login demo menggunakan akun Loki dari backend. Google Sign-In membutuhkan
+OAuth client yang dikonfigurasi untuk platform aplikasi dan `GOOGLE_CLIENT_ID`
+yang cocok di backend. Tanpa konfigurasi tersebut, login demo tetap tersedia.
