@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/user.dart';
 import '../theme/app_theme.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.user,
@@ -16,11 +16,28 @@ class SettingsScreen extends StatelessWidget {
 
   final User? user;
   final bool isDark;
-  final VoidCallback onSignIn;
+  final Future<void> Function(String username, String password) onSignIn;
   final VoidCallback onDemoLogin;
   final VoidCallback onSignOut;
   final ValueChanged<bool> onThemeChanged;
-  bool get isMember => user != null;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isSigningIn = false;
+
+  bool get isMember => widget.user != null;
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +77,7 @@ class SettingsScreen extends StatelessWidget {
                   if (isMember) ...[
                     const _SectionLabel('Account'),
                     const SizedBox(height: 17),
-                    _MemberAccount(user: user!),
+                    _MemberAccount(user: widget.user!),
                     const SizedBox(height: 26),
                   ] else ...[
                     const _SectionLabel('Login'),
@@ -77,18 +94,11 @@ class SettingsScreen extends StatelessWidget {
                       width: double.infinity,
                       height: 50,
                       child: FilledButton.icon(
-                        onPressed: onSignIn,
-                        icon: const Text(
-                          'G',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        label: const Text(
-                          'Continue with Google',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        onPressed: _isSigningIn ? null : _login,
+                        icon: const Icon(Icons.login),
+                        label: Text(
+                          _isSigningIn ? 'Logging in...' : 'Log In',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.blue,
@@ -99,11 +109,32 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('settingsUsername'),
+                      controller: _usernameController,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('settingsPassword'),
+                      controller: _passwordController,
+                      obscureText: true,
+                      onSubmitted: (_) => _login(),
+                      decoration: const InputDecoration(
+                        labelText: 'Password',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: OutlinedButton(
-                        onPressed: onDemoLogin,
+                        onPressed: widget.onDemoLogin,
                         child: const Text('Continue as loki (Demo)'),
                       ),
                     ),
@@ -131,7 +162,10 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  _AppearancePicker(isDark: isDark, onChanged: onThemeChanged),
+                  _AppearancePicker(
+                    isDark: widget.isDark,
+                    onChanged: widget.onThemeChanged,
+                  ),
                   const SizedBox(height: 14),
                   Text(
                     'Light is the default. Dark Mode is optional.',
@@ -155,7 +189,7 @@ class SettingsScreen extends StatelessWidget {
                       height: 50,
                       child: OutlinedButton(
                         key: const Key('signOut'),
-                        onPressed: onSignOut,
+                        onPressed: widget.onSignOut,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.inkFor(context),
                           side: BorderSide(color: AppTheme.borderFor(context)),
@@ -204,6 +238,18 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _login() async {
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    if (username.isEmpty || password.isEmpty) return;
+    setState(() => _isSigningIn = true);
+    try {
+      await widget.onSignIn(username, password);
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
+    }
   }
 }
 
@@ -256,7 +302,7 @@ class _MemberAccount extends StatelessWidget {
             ),
             SizedBox(height: 3),
             Text(
-              '${user.authProvider == 'demo' ? 'Demo account' : 'Member'} · ${user.authProvider}',
+              'Member account',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? AppTheme.darkBlue

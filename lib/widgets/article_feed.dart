@@ -84,7 +84,11 @@ class _ArticleFeedState extends State<ArticleFeed> {
                   style: TextStyle(color: AppTheme.mutedFor(context)),
                 ),
                 TextButton(
-                  onPressed: () => setState(() => _articles = _load()),
+                  onPressed: () {
+                    setState(() {
+                      _articles = _load();
+                    });
+                  },
                   child: const Text('Coba lagi'),
                 ),
               ],

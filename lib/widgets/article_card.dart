@@ -34,7 +34,7 @@ class ArticleCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image.network(
-                    ApiConfig.resolveImageUrl(article.coverImage),
+                    ApiConfig.resolveImageUrl(article.coverImageUrl),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Image.asset(
                       article.type == 'review'
@@ -74,7 +74,7 @@ class ArticleCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${article.gameTitle} · ${article.categoryLabel}',
+                    '${article.gameTitle} · ${article.type.toUpperCase()}',
                     style: TextStyle(
                       color: dark ? AppTheme.darkBlue : AppTheme.blue,
                       fontSize: 11,
@@ -93,10 +93,10 @@ class ArticleCard extends StatelessWidget {
                       letterSpacing: -0.5,
                     ),
                   ),
-                  if (article.subtitle?.isNotEmpty ?? false) ...[
+                  if (article.summary.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      article.subtitle!,
+                      article.summary,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -108,7 +108,7 @@ class ArticleCard extends StatelessWidget {
                   ],
                   const SizedBox(height: 9),
                   Text(
-                    'Oleh ${article.authorName} · ${article.updatedAt.toLocal().toString().substring(0, 10)}',
+                    article.createdAt.toLocal().toString().substring(0, 10),
                     style: TextStyle(
                       color: AppTheme.mutedFor(context),
                       fontSize: 11,

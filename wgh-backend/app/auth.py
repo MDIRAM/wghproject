@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -25,6 +27,26 @@ def create_access_token(user_id: int) -> str:
         SECRET_KEY,
         algorithm=ALGORITHM,
     )
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    password_hash = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
+    return f"pbkdf2_sha256${salt.hex()}${password_hash.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        algorithm, salt_hex, hash_hex = stored_hash.split("$", 2)
+        if algorithm != "pbkdf2_sha256":
+            return False
+        expected_hash = bytes.fromhex(hash_hex)
+        actual_hash = hashlib.pbkdf2_hmac(
+            "sha256", password.encode(), bytes.fromhex(salt_hex), 310_000
+        )
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(actual_hash, expected_hash)
 
 
 def _user_from_token(token: str, db: Session) -> User:
@@ -60,12 +82,3 @@ def get_optional_user(
     if credentials is None:
         return None
     return _user_from_token(credentials.credentials, db)
-
-
-def require_admin(user: User = Depends(get_current_user)) -> User:
-    if not user.is_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Akses hanya tersedia untuk administrator.",
-        )
-    return user

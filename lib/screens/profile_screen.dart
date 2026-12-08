@@ -126,7 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             if (user != null) ...[
                               const SizedBox(height: 3),
                               Text(
-                                '${user.authProvider == 'demo' ? 'Demo account' : 'Member'} · ${user.authProvider}',
+                                'Member account',
                                 style: TextStyle(
                                   color:
                                       Theme.of(context).brightness ==

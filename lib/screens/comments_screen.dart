@@ -99,7 +99,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     padding: const EdgeInsets.fromLTRB(24, 27, 24, 24),
     children: [
       Text(
-        '${article.gameTitle} · ${article.categoryLabel}',
+        '${article.gameTitle} · ${article.type.toUpperCase()}',
         style: TextStyle(
           color: Theme.of(context).brightness == Brightness.dark
               ? AppTheme.darkBlue

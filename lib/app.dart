@@ -39,48 +39,46 @@ class _WghAppState extends State<WghApp> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      home: Stack(
-        children: [
-          Positioned.fill(
-            child: _AppShell(
-              authService: _authService,
-              articleService: _articleService,
-              onSignInWithGoogle: _signInWithGoogle,
-              onDemoLogin: _demoLogin,
-              onOpenSettings: _openSettings,
-              onOpenArticle: _openArticle,
-              bookmarkRefreshVersion: _bookmarkRefreshVersion,
-            ),
-          ),
-          if (_showOnboarding) ...[
-            const Positioned.fill(child: ColoredBox(color: Color(0x800B1220))),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: OnboardingSheet(
-                onStayLoggedOut: () => setState(() => _showOnboarding = false),
-                onSignIn: () => _runLogin(_signInWithGoogle),
-                onDemoLogin: _demoLogin,
+      home: Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: _AppShell(
+                authService: _authService,
+                articleService: _articleService,
+                onRequireLogin: _openLogin,
+                onOpenSettings: _openSettings,
+                onOpenArticle: _openArticle,
+                bookmarkRefreshVersion: _bookmarkRefreshVersion,
               ),
             ),
+            if (_showOnboarding) ...[
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0x800B1220)),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: OnboardingSheet(
+                  onStayLoggedOut: () =>
+                      setState(() => _showOnboarding = false),
+                  onSignIn: _login,
+                  onDemoLogin: _demoLogin,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
-  Future<void> _signInWithGoogle() async {
+  Future<void> _login(String username, String password) async {
     try {
-      final user = await _authService.loginWithGoogle();
-      if (user != null && mounted) {
-        setState(() => _showOnboarding = false);
-      }
+      await _authService.login(username, password);
+      if (mounted) setState(() => _showOnboarding = false);
     } catch (error) {
       _showError(error);
     }
-  }
-
-  Future<void> _runLogin(Future<void> Function() login) async {
-    await login();
   }
 
   Future<void> _demoLogin() async {
@@ -126,8 +124,8 @@ class _WghAppState extends State<WghApp> {
   Widget _settingsScreen(BuildContext context) => SettingsScreen(
     user: _authService.currentUser,
     isDark: _isDark,
-    onSignIn: () async {
-      await _signInWithGoogle();
+    onSignIn: (username, password) async {
+      await _login(username, password);
       if (_authService.isAuthenticated && context.mounted) {
         Navigator.of(context).pop();
       }
@@ -164,8 +162,7 @@ class _AppShell extends StatefulWidget {
   const _AppShell({
     required this.authService,
     required this.articleService,
-    required this.onSignInWithGoogle,
-    required this.onDemoLogin,
+    required this.onRequireLogin,
     required this.onOpenSettings,
     required this.onOpenArticle,
     required this.bookmarkRefreshVersion,
@@ -173,8 +170,7 @@ class _AppShell extends StatefulWidget {
 
   final AuthService authService;
   final ArticleService articleService;
-  final VoidCallback onSignInWithGoogle;
-  final VoidCallback onDemoLogin;
+  final Future<void> Function() onRequireLogin;
   final ValueChanged<BuildContext> onOpenSettings;
   final ValueChanged<int> onOpenArticle;
   final int bookmarkRefreshVersion;
@@ -219,7 +215,7 @@ class _AppShellState extends State<_AppShell> {
           user: widget.authService.currentUser,
           articleService: widget.articleService,
           refreshVersion: widget.bookmarkRefreshVersion,
-          onSignIn: widget.onSignInWithGoogle,
+          onSignIn: () => widget.onRequireLogin(),
           onOpenSettings: () => widget.onOpenSettings(context),
           onOpenArticle: widget.onOpenArticle,
           onSelectTab: _selectTab,

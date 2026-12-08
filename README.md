@@ -7,10 +7,10 @@
 3. Jalankan aplikasi dengan `flutter run`.
 
 URL API diatur di `lib/core/api_config.dart`: Android Emulator memakai
-`http://10.0.2.2:8000/api/v1`; Web dan desktop memakai
-`http://localhost:8000/api/v1`. Untuk perangkat fisik, sesuaikan alamat host
-agar menunjuk ke mesin backend.
+`http://10.0.2.2:8000`; Web dan desktop memakai `http://127.0.0.1:8000`.
+GraphQL menggunakan `/graphql`, sedangkan autentikasi dan upload menggunakan
+`/api/v1`.
 
-Login demo menggunakan akun Loki dari backend. Google Sign-In membutuhkan
-OAuth client yang dikonfigurasi untuk platform aplikasi dan `GOOGLE_CLIENT_ID`
-yang cocok di backend. Tanpa konfigurasi tersebut, login demo tetap tersedia.
+Pilih **Guest** untuk membaca artikel tanpa akun. Login demo menggunakan
+username `loki` dan password `password123`; backend juga menyediakan form login
+dengan username dan password.

@@ -1,3 +1,5 @@
+import 'comment.dart';
+
 class NextArticle {
   const NextArticle({required this.id, required this.title});
 
@@ -11,70 +13,60 @@ class NextArticle {
 class Article {
   const Article({
     required this.id,
+    required this.title,
+    required this.slug,
     required this.type,
     required this.gameTitle,
-    required this.categoryLabel,
-    required this.title,
-    required this.coverImage,
-    required this.authorName,
+    required this.summary,
     required this.content,
-    required this.nextArticleId,
+    required this.coverImageUrl,
     required this.createdAt,
-    required this.updatedAt,
     required this.isBookmarked,
-    this.subtitle,
-    this.calloutText,
+    this.calloutTip,
     this.reviewScore,
-    this.verdictLabel,
-    this.verdictSummary,
-    this.platformTag,
+    this.verdict,
+    this.nextArticleId,
     this.nextArticle,
-    this.commentCount,
+    this.comments = const [],
   });
 
   final int id;
+  final String title;
+  final String slug;
   final String type;
   final String gameTitle;
-  final String categoryLabel;
-  final String title;
-  final String? subtitle;
-  final String coverImage;
-  final String authorName;
-  final String? calloutText;
+  final String summary;
   final String content;
-  final int? reviewScore;
-  final String? verdictLabel;
-  final String? verdictSummary;
-  final String? platformTag;
+  final String coverImageUrl;
+  final String? calloutTip;
+  final double? reviewScore;
+  final String? verdict;
   final int? nextArticleId;
   final DateTime createdAt;
-  final DateTime updatedAt;
   final bool isBookmarked;
   final NextArticle? nextArticle;
-  final int? commentCount;
+  final List<Comment> comments;
 
   factory Article.fromJson(Map<String, dynamic> json) => Article(
     id: json['id'] as int,
-    type: json['type'] as String,
-    gameTitle: json['game_title'] as String,
-    categoryLabel: json['category_label'] as String,
     title: json['title'] as String,
-    subtitle: json['subtitle'] as String?,
-    coverImage: json['cover_image'] as String,
-    authorName: json['author_name'] as String,
-    calloutText: json['callout_text'] as String?,
+    slug: json['slug'] as String,
+    type: json['type'] as String,
+    gameTitle: json['gameTitle'] as String,
+    summary: json['summary'] as String,
     content: json['content'] as String,
-    reviewScore: json['review_score'] as int?,
-    verdictLabel: json['verdict_label'] as String?,
-    verdictSummary: json['verdict_summary'] as String?,
-    platformTag: json['platform_tag'] as String?,
-    nextArticleId: json['next_article_id'] as int?,
-    createdAt: DateTime.parse(json['created_at'] as String),
-    updatedAt: DateTime.parse(json['updated_at'] as String),
-    isBookmarked: json['is_bookmarked'] as bool? ?? false,
-    nextArticle: json['next_article'] == null
+    coverImageUrl: json['coverImageUrl'] as String,
+    calloutTip: json['calloutTip'] as String?,
+    reviewScore: (json['reviewScore'] as num?)?.toDouble(),
+    verdict: json['verdict'] as String?,
+    nextArticleId: json['nextArticleId'] as int?,
+    createdAt: DateTime.parse(json['createdAt'] as String),
+    isBookmarked: json['isBookmarked'] as bool? ?? false,
+    nextArticle: json['nextArticle'] == null
         ? null
-        : NextArticle.fromJson(json['next_article'] as Map<String, dynamic>),
-    commentCount: json['comment_count'] as int?,
+        : NextArticle.fromJson(json['nextArticle'] as Map<String, dynamic>),
+    comments: (json['comments'] as List<dynamic>? ?? const [])
+        .map((item) => Comment.fromJson(item as Map<String, dynamic>))
+        .toList(),
   );
 }

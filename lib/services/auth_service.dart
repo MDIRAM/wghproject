@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,80 +18,55 @@ class AuthService {
 
   bool get isAuthenticated => accessToken != null && currentUser != null;
 
+  Map<String, String> get authorizationHeaders =>
+      accessToken == null ? const {} : {'Authorization': 'Bearer $accessToken'};
+
   Future<void> initialize() async {
     final preferences = await SharedPreferences.getInstance();
     accessToken = preferences.getString(_tokenKey);
     final userJson = preferences.getString(_userKey);
     if (userJson != null) {
-      currentUser = User.fromJson(jsonDecode(userJson) as Map<String, dynamic>);
+      try {
+        currentUser = User.fromJson(
+          jsonDecode(userJson) as Map<String, dynamic>,
+        );
+      } on FormatException {
+        await preferences.remove(_tokenKey);
+        await preferences.remove(_userKey);
+        accessToken = null;
+        currentUser = null;
+      } on TypeError {
+        await preferences.remove(_tokenKey);
+        await preferences.remove(_userKey);
+        accessToken = null;
+        currentUser = null;
+      }
     }
+  }
+
+  Future<User> login(String username, String password) async {
+    final response = await _client.post(
+      Uri.parse('${ApiConfig.restApiUrl}/auth/login'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'username': username, 'password': password}),
+    );
+    return _saveAuthResponse(response);
   }
 
   Future<User> loginDemo() async {
     final response = await _client.post(
-      Uri.parse('${ApiConfig.baseUrl}/auth/demo'),
+      Uri.parse('${ApiConfig.restApiUrl}/auth/demo-login'),
     );
     return _saveAuthResponse(response);
-  }
-
-  Future<User?> loginWithGoogle() async {
-    if (!_supportsGoogleSignIn) {
-      throw const ApiException(
-        'Google Sign-In tidak tersedia pada platform ini.',
-      );
-    }
-    final account = await GoogleSignIn(scopes: const ['email']).signIn();
-    if (account == null) return null;
-    final idToken = (await account.authentication).idToken;
-    if (idToken == null || idToken.isEmpty) {
-      throw const ApiException('Google Sign-In tidak menghasilkan ID token.');
-    }
-    final response = await _client.post(
-      Uri.parse('${ApiConfig.baseUrl}/auth/google'),
-      headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode({'id_token': idToken}),
-    );
-    return _saveAuthResponse(response);
-  }
-
-  Future<User> fetchCurrentUser() async {
-    final token = accessToken;
-    if (token == null) throw const ApiException('Anda belum login.');
-    final response = await _client.get(
-      Uri.parse('${ApiConfig.baseUrl}/auth/me'),
-      headers: authorizationHeaders,
-    );
-    _checkResponse(response);
-    final user = User.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
-    currentUser = user;
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_userKey, jsonEncode(user.toJson()));
-    return user;
   }
 
   Future<void> logout() async {
-    final shouldSignOutGoogle =
-        currentUser?.authProvider == 'google' && _supportsGoogleSignIn;
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_tokenKey);
     await preferences.remove(_userKey);
     accessToken = null;
     currentUser = null;
-    if (shouldSignOutGoogle) {
-      await GoogleSignIn(scopes: const ['email']).signOut();
-    }
   }
-
-  bool get _supportsGoogleSignIn =>
-      kIsWeb ||
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.macOS;
-
-  Map<String, String> get authorizationHeaders =>
-      accessToken == null ? const {} : {'Authorization': 'Bearer $accessToken'};
 
   Future<User> _saveAuthResponse(http.Response response) async {
     _checkResponse(response);
@@ -110,18 +83,16 @@ class AuthService {
 
   void _checkResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) return;
-    throw ApiException(_errorMessage(response));
-  }
-
-  String _errorMessage(http.Response response) {
+    var message = 'Permintaan gagal (${response.statusCode}).';
     try {
-      final payload = jsonDecode(response.body) as Map<String, dynamic>;
-      final detail = payload['detail'];
-      if (detail is String) return detail;
+      final payload = jsonDecode(response.body);
+      if (payload is Map<String, dynamic> && payload['detail'] is String) {
+        message = payload['detail'] as String;
+      }
     } on FormatException {
-      // Fall through to the status-based message for non-JSON responses.
+      // Keep the HTTP status message for a non-JSON response.
     }
-    return 'Permintaan gagal (${response.statusCode}).';
+    throw ApiException(message);
   }
 }
 

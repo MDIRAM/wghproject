@@ -54,7 +54,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   void _loadArticle() {
     _article = widget.articleService.getArticleDetail(widget.articleId);
-    _comments = widget.articleService.getComments(widget.articleId);
+    _comments = _article.then((article) => article.comments);
   }
 
   @override
@@ -98,7 +98,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
       children: [
         Text(
-          '${article.gameTitle} / ${article.categoryLabel}',
+          '${article.gameTitle} / ${article.type.toUpperCase()}',
           style: _eyebrowStyle(context),
         ),
         const SizedBox(height: 13),
@@ -112,10 +112,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
             letterSpacing: -1,
           ),
         ),
-        if (article.subtitle?.isNotEmpty ?? false) ...[
+        if (article.summary.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
-            article.subtitle!,
+            article.summary,
             style: TextStyle(
               color: AppTheme.mutedFor(context),
               fontSize: 16,
@@ -125,30 +125,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
         ],
         const SizedBox(height: 14),
         Text(
-          'Oleh ${article.authorName}',
-          style: TextStyle(
-            color: AppTheme.inkFor(context),
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Diperbarui ${article.updatedAt.toLocal().toString().substring(0, 10)}',
+          'Diterbitkan ${article.createdAt.toLocal().toString().substring(0, 10)}',
           style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 12),
         ),
-        if (article.platformTag?.isNotEmpty ?? false) ...[
-          const SizedBox(height: 5),
-          Text(
-            article.platformTag!,
-            style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 11),
-          ),
-        ],
         const SizedBox(height: 24),
         ClipRRect(
           borderRadius: BorderRadius.circular(9),
           child: Image.network(
-            ApiConfig.resolveImageUrl(article.coverImage),
+            ApiConfig.resolveImageUrl(article.coverImageUrl),
             height: 194,
             width: double.infinity,
             fit: BoxFit.cover,
@@ -170,9 +154,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
           const SizedBox(height: 22),
           _ReviewVerdict(article: article),
         ],
-        if (!isReview && (article.calloutText?.isNotEmpty ?? false)) ...[
+        if (!isReview && (article.calloutTip?.isNotEmpty ?? false)) ...[
           const SizedBox(height: 22),
-          _Callout(text: article.calloutText!),
+          _Callout(text: article.calloutTip!),
         ],
         const SizedBox(height: 22),
         ..._contentWidgets(article.content),
@@ -214,7 +198,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             ),
             const Spacer(),
             Text(
-              '${article.commentCount ?? 0} comments',
+              '${article.comments.length} comments',
               style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 12),
             ),
           ],
@@ -322,8 +306,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _commentController.clear();
       if (mounted) {
         setState(() {
-          _comments = widget.articleService.getComments(articleId);
           _article = widget.articleService.getArticleDetail(articleId);
+          _comments = _article.then((article) => article.comments);
         });
       }
     } catch (error) {
@@ -424,7 +408,7 @@ class _ReviewVerdict extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            article.verdictLabel ?? 'WGH REVIEW',
+            'WGH VERDICT',
             style: TextStyle(
               color: AppTheme.inkFor(context),
               fontSize: 19,
@@ -433,7 +417,9 @@ class _ReviewVerdict extends StatelessWidget {
           ),
           if (article.reviewScore != null)
             Text(
-              '${article.reviewScore}',
+              article.reviewScore!.toStringAsFixed(
+                article.reviewScore! % 1 == 0 ? 0 : 1,
+              ),
               style: TextStyle(
                 color: dark ? AppTheme.darkBlue : AppTheme.blue,
                 fontSize: 68,
@@ -441,10 +427,10 @@ class _ReviewVerdict extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-          if (article.verdictSummary?.isNotEmpty ?? false) ...[
+          if (article.verdict?.isNotEmpty ?? false) ...[
             const SizedBox(height: 10),
             Text(
-              article.verdictSummary!,
+              article.verdict!,
               style: TextStyle(
                 color: AppTheme.inkFor(context),
                 fontSize: 14,

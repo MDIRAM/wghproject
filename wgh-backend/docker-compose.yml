@@ -3,6 +3,7 @@ name: wgh-backend
 services:
   mariadb:
     image: mariadb:10.11
+    mem_limit: 512m
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: db_wgh
@@ -17,6 +18,7 @@ services:
 
   qdrant:
     image: qdrant/qdrant:latest
+    mem_limit: 512m
     ports:
       - "6333:6333"
     volumes:
@@ -28,6 +30,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    mem_limit: 900m
     env_file:
       - .env
     environment:

@@ -63,14 +63,11 @@ def article_embedding_text(article: Article) -> str:
     parts = [
         article.game_title,
         article.type,
-        article.category_label,
         article.title,
-        article.subtitle or "",
-        article.callout_text or "",
+        article.summary or "",
+        article.callout_tip or "",
         article.content,
-        article.verdict_label or "",
-        article.verdict_summary or "",
-        article.platform_tag or "",
+        article.verdict or "",
     ]
     return "passage: " + "\n".join(part for part in parts if part)
 
@@ -89,9 +86,19 @@ def sync_article(article: Article) -> None:
                     "type": article.type,
                     "game_title": article.game_title,
                     "title": article.title,
+                    "slug": article.slug,
                 },
             )
         ],
+        wait=True,
+    )
+
+
+def delete_article_vector(article_id: int) -> None:
+    client, _ = _services()
+    client.delete(
+        collection_name=COLLECTION_NAME,
+        points_selector=[article_id],
         wait=True,
     )
 
