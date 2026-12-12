@@ -5,7 +5,7 @@ import '../services/article_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/article_feed.dart';
 
-enum HomeFeed { games, gameReviews, movies }
+enum HomeFeed { today, games, movies }
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -47,14 +47,18 @@ class HomeScreen extends StatelessWidget {
             child: ArticleFeed(
               service: articleService,
               type: switch (selectedFeed) {
-                HomeFeed.games => 'games',
-                HomeFeed.gameReviews => 'game_reviews',
+                HomeFeed.today => null,
+                HomeFeed.games => null,
                 HomeFeed.movies => 'movies',
+              },
+              types: switch (selectedFeed) {
+                HomeFeed.games => const ['games', 'game_reviews'],
+                _ => null,
               },
               onOpenArticle: onOpenArticle,
               emptyMessage: switch (selectedFeed) {
-                HomeFeed.games => 'Belum ada berita game.',
-                HomeFeed.gameReviews => 'Belum ada review game.',
+                HomeFeed.today => 'Belum ada artikel terbaru.',
+                HomeFeed.games => 'Belum ada artikel game.',
                 HomeFeed.movies => 'Belum ada berita atau review film.',
               },
             ),
@@ -121,18 +125,19 @@ class _FeedFilters extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 2),
     child: Row(
       children: [
+        _FilterChip(
+          label: 'TODAY',
+          selected: selectedFeed == HomeFeed.today,
+          onTap: () => onSelected(HomeFeed.today),
+        ),
+        const SizedBox(width: 8),
         _FilterChip(
           label: 'GAMES',
           selected: selectedFeed == HomeFeed.games,
           onTap: () => onSelected(HomeFeed.games),
-        ),
-        const SizedBox(width: 8),
-        _FilterChip(
-          label: 'GAME REVIEWS',
-          selected: selectedFeed == HomeFeed.gameReviews,
-          onTap: () => onSelected(HomeFeed.gameReviews),
         ),
         const SizedBox(width: 8),
         _FilterChip(

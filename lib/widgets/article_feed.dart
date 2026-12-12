@@ -11,6 +11,7 @@ class ArticleFeed extends StatefulWidget {
     required this.service,
     required this.onOpenArticle,
     this.type,
+    this.types,
     this.search,
     this.emptyMessage = 'Belum ada artikel.',
   });
@@ -18,6 +19,7 @@ class ArticleFeed extends StatefulWidget {
   final ArticleService service;
   final ValueChanged<Article> onOpenArticle;
   final String? type;
+  final List<String>? types;
   final String? search;
   final String emptyMessage;
 
@@ -37,13 +39,42 @@ class _ArticleFeedState extends State<ArticleFeed> {
   @override
   void didUpdateWidget(covariant ArticleFeed oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.type != widget.type || oldWidget.search != widget.search) {
+    if (oldWidget.type != widget.type ||
+        oldWidget.search != widget.search ||
+        !_sameTypes(oldWidget.types, widget.types)) {
       _articles = _load();
     }
   }
 
-  Future<List<Article>> _load() =>
-      widget.service.getArticles(type: widget.type, search: widget.search);
+  bool _sameTypes(List<String>? a, List<String>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return a == b;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  Future<List<Article>> _load() async {
+    final types = widget.types;
+    if (types != null && types.isNotEmpty) {
+      final results = await Future.wait(
+        types.map(
+          (type) => widget.service.getArticles(type: type, search: widget.search),
+        ),
+      );
+      final merged = <int, Article>{};
+      for (final list in results) {
+        for (final article in list) {
+          merged[article.id] = article;
+        }
+      }
+      final articles = merged.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return articles;
+    }
+    return widget.service.getArticles(type: widget.type, search: widget.search);
+  }
 
   Future<void> _refresh() async {
     final request = _load();

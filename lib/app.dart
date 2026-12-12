@@ -204,7 +204,7 @@ class _AppShell extends StatefulWidget {
 
 class _AppShellState extends State<_AppShell> {
   int _selectedTab = 0;
-  HomeFeed _selectedFeed = HomeFeed.games;
+  HomeFeed _selectedFeed = HomeFeed.today;
 
   @override
   Widget build(BuildContext context) {

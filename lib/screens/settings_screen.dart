@@ -139,10 +139,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 26),
                   const _SectionLabel('Support & Legal'),
                   const SizedBox(height: 10),
-                  const _LegalRow('Help & Support'),
-                  const _LegalRow('Community Guidelines'),
-                  const _LegalRow('Terms of Use'),
-                  const _LegalRow('Privacy Policy'),
+                  const _LegalRow(
+                    'Help & Support',
+                    body:
+                        'Butuh bantuan terkait akun, laporan bug, atau masukan konten? Hubungi tim pengembang WGH melalui email di support@wgh.app atau laporkan kendala melalui menu komentar. Kami siap membantu maksimal dalam 1x24 jam.',
+                  ),
+                  const _LegalRow(
+                    'Community Guidelines',
+                    body:
+                        'Untuk menjaga diskusi tetap nyaman:\n• Hormati sesama pembaca; dilarang ujaran kebencian atau pelecehan.\n• Berikan tanda [SPOILER] sebelum membahas alur cerita penting.\n• Dilarang mengirim spam atau tautan promosi.',
+                  ),
+                  const _LegalRow(
+                    'Terms of Use',
+                    body:
+                        'Dengan menggunakan WGH, Anda setuju untuk mengakses konten berita dan ulasan hanya untuk penggunaan pribadi. Pengguna bertanggung jawab penuh atas setiap komentar yang dikirimkan melalui akunnya.',
+                  ),
+                  const _LegalRow(
+                    'Privacy Policy',
+                    body:
+                        'Saat Anda masuk menggunakan Google Sign-In, WGH hanya menggunakan nama, email, dan foto profil untuk autentikasi akun serta fitur diskusi. Data Anda tidak dibagikan ke pihak ketiga.',
+                  ),
                   const SizedBox(height: 15),
                   if (isMember)
                     SizedBox(
@@ -411,24 +427,102 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _LegalRow extends StatelessWidget {
-  const _LegalRow(this.label);
+  const _LegalRow(this.label, {required this.body});
 
   final String label;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: AppTheme.inkFor(context), fontSize: 14),
-          ),
-          const Spacer(),
-          Icon(Icons.chevron_right, color: AppTheme.mutedFor(context)),
-        ],
+    return InkWell(
+      onTap: () => _showLegalSheet(context),
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Text(
+              label,
+              style: TextStyle(color: AppTheme.inkFor(context), fontSize: 14),
+            ),
+            const Spacer(),
+            Icon(
+              Icons.chevron_right,
+              color: AppTheme.mutedFor(context),
+              size: 20,
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  void _showLegalSheet(BuildContext context) {
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Align(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.borderFor(sheetContext),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: AppTheme.inkFor(sheetContext),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  body,
+                  style: TextStyle(
+                    color: AppTheme.mutedFor(sheetContext),
+                    fontSize: 14,
+                    height: 1.6,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.inkFor(sheetContext),
+                      side: BorderSide(color: AppTheme.borderFor(sheetContext)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text('Tutup'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
