@@ -16,6 +16,7 @@ class Article {
     required this.title,
     required this.slug,
     required this.type,
+    required this.section,
     required this.gameTitle,
     required this.summary,
     required this.content,
@@ -34,6 +35,7 @@ class Article {
   final String title;
   final String slug;
   final String type;
+  final String section;
   final String gameTitle;
   final String summary;
   final String content;
@@ -52,6 +54,7 @@ class Article {
     title: json['title'] as String,
     slug: json['slug'] as String,
     type: json['type'] as String,
+    section: json['section'] as String? ?? 'games',
     gameTitle: json['gameTitle'] as String,
     summary: json['summary'] as String,
     content: json['content'] as String,

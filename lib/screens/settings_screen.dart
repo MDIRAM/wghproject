@@ -8,16 +8,14 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.user,
     required this.isDark,
-    required this.onSignIn,
-    required this.onDemoLogin,
+    required this.onGoogleSignIn,
     required this.onSignOut,
     required this.onThemeChanged,
   });
 
   final User? user;
   final bool isDark;
-  final Future<void> Function(String username, String password) onSignIn;
-  final VoidCallback onDemoLogin;
+  final Future<void> Function() onGoogleSignIn;
   final VoidCallback onSignOut;
   final ValueChanged<bool> onThemeChanged;
 
@@ -26,18 +24,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
   bool _isSigningIn = false;
 
   bool get isMember => widget.user != null;
-
-  @override
-  void dispose() {
-    _usernameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const _SectionLabel('Login'),
                     const SizedBox(height: 17),
                     Text(
-                      'You are logged out',
+                      'Sign in to save bookmarks and join the conversation.',
                       style: TextStyle(
                         color: AppTheme.mutedFor(context),
                         fontSize: 14,
@@ -94,10 +83,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       width: double.infinity,
                       height: 50,
                       child: FilledButton.icon(
-                        onPressed: _isSigningIn ? null : _login,
+                        key: const Key('googleSignInButton'),
+                        onPressed: _isSigningIn ? null : _signInWithGoogle,
                         icon: const Icon(Icons.login),
                         label: Text(
-                          _isSigningIn ? 'Logging in...' : 'Log In',
+                          _isSigningIn ? 'Connecting...' : 'Sign in with Google',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         style: FilledButton.styleFrom(
@@ -106,36 +96,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      key: const Key('settingsUsername'),
-                      controller: _usernameController,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Username',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      key: const Key('settingsPassword'),
-                      controller: _passwordController,
-                      obscureText: true,
-                      onSubmitted: (_) => _login(),
-                      decoration: const InputDecoration(
-                        labelText: 'Password',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: widget.onDemoLogin,
-                        child: const Text('Continue as loki (Demo)'),
                       ),
                     ),
                     const SizedBox(height: 26),
@@ -224,7 +184,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 25),
                   Center(
                     child: Text(
-                      'WGH · Walkthrough Game Hub',
+                      'WGH · Game News & Reviews',
                       style: TextStyle(
                         color: AppTheme.mutedFor(context),
                         fontSize: 11,
@@ -240,13 +200,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _login() async {
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
-    if (username.isEmpty || password.isEmpty) return;
+  Future<void> _signInWithGoogle() async {
     setState(() => _isSigningIn = true);
     try {
-      await widget.onSignIn(username, password);
+      await widget.onGoogleSignIn();
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }

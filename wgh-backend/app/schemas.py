@@ -3,7 +3,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ArticleKind = Literal["guide", "review"]
+ArticleKind = Literal["news", "review"]
+ArticleStoredKind = Literal["guide", "news", "review"]
+ArticleSection = Literal["games", "movies"]
 
 
 class UserOut(BaseModel):
@@ -16,9 +18,8 @@ class UserOut(BaseModel):
     created_at: datetime
 
 
-class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=80)
-    password: str = Field(min_length=1, max_length=128)
+class GoogleLoginRequest(BaseModel):
+    id_token: str = Field(min_length=1, max_length=8192)
 
 
 class AuthResponse(BaseModel):
@@ -31,6 +32,7 @@ class ArticleCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     slug: str = Field(min_length=1, max_length=255)
     type: ArticleKind
+    section: ArticleSection = "games"
     game_title: str = Field(min_length=1, max_length=150)
     summary: str = ""
     content: str = Field(min_length=1)
@@ -44,7 +46,8 @@ class ArticleCreate(BaseModel):
 class ArticleUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     slug: str | None = Field(default=None, min_length=1, max_length=255)
-    type: ArticleKind | None = None
+    type: ArticleStoredKind | None = None
+    section: ArticleSection | None = None
     game_title: str | None = Field(default=None, min_length=1, max_length=150)
     summary: str | None = None
     content: str | None = Field(default=None, min_length=1)
@@ -61,7 +64,8 @@ class ArticleOut(BaseModel):
     id: int
     title: str
     slug: str
-    type: ArticleKind
+    type: ArticleStoredKind
+    section: ArticleSection
     game_title: str
     summary: str
     content: str

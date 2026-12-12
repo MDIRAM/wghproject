@@ -1,7 +1,13 @@
 import 'package:flutter/foundation.dart';
 
 abstract final class ApiConfig {
+  static const _baseUrlOverride = String.fromEnvironment('API_BASE_URL');
+  static const googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
+
   static String get baseUrl {
+    if (_baseUrlOverride.isNotEmpty) return _baseUrlOverride;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
     }

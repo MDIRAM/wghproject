@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'screens/article_screen.dart';
 import 'screens/home_screen.dart';
@@ -31,6 +32,22 @@ class _WghAppState extends State<WghApp> {
   bool _isDark = false;
 
   @override
+  void initState() {
+    super.initState();
+    _authService.addListener(_handleAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    _authService.removeListener(_handleAuthChanged);
+    super.dispose();
+  }
+
+  void _handleAuthChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -61,8 +78,7 @@ class _WghAppState extends State<WghApp> {
                 child: OnboardingSheet(
                   onStayLoggedOut: () =>
                       setState(() => _showOnboarding = false),
-                  onSignIn: _login,
-                  onDemoLogin: _demoLogin,
+                  onGoogleSignIn: _signInWithGoogle,
                 ),
               ),
             ],
@@ -72,19 +88,32 @@ class _WghAppState extends State<WghApp> {
     );
   }
 
-  Future<void> _login(String username, String password) async {
+  Future<void> _signInWithGoogle() async {
     try {
-      await _authService.login(username, password);
+      await _authService.signInWithGoogle();
       if (mounted) setState(() => _showOnboarding = false);
-    } catch (error) {
-      _showError(error);
-    }
-  }
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return;
 
-  Future<void> _demoLogin() async {
-    try {
-      await _authService.loginDemo();
-      if (mounted) setState(() => _showOnboarding = false);
+      final description = error.description ?? '';
+      final normalizedDescription = description.toLowerCase();
+      if (normalizedDescription.contains('no credential available') ||
+          normalizedDescription.contains('no credentials available')) {
+        _showError(
+          const ApiException(
+            'Android tidak menemukan akun Google yang bisa dipakai. Pastikan '
+            'akun Google sudah ditambahkan ke emulator; jika sudah, periksa '
+            'OAuth Android (package name dan SHA-1).',
+          ),
+        );
+        return;
+      }
+
+      _showError(
+        ApiException(
+          description.isEmpty ? 'Google Sign-In gagal.' : description,
+        ),
+      );
     } catch (error) {
       _showError(error);
     }
@@ -124,14 +153,8 @@ class _WghAppState extends State<WghApp> {
   Widget _settingsScreen(BuildContext context) => SettingsScreen(
     user: _authService.currentUser,
     isDark: _isDark,
-    onSignIn: (username, password) async {
-      await _login(username, password);
-      if (_authService.isAuthenticated && context.mounted) {
-        Navigator.of(context).pop();
-      }
-    },
-    onDemoLogin: () async {
-      await _demoLogin();
+    onGoogleSignIn: () async {
+      await _signInWithGoogle();
       if (_authService.isAuthenticated && context.mounted) {
         Navigator.of(context).pop();
       }
@@ -181,30 +204,22 @@ class _AppShell extends StatefulWidget {
 
 class _AppShellState extends State<_AppShell> {
   int _selectedTab = 0;
-  bool _showReviews = false;
+  HomeFeed _selectedFeed = HomeFeed.games;
 
   @override
   Widget build(BuildContext context) {
     return IndexedStack(
       index: _selectedTab,
       children: [
-        _showReviews
-            ? ReviewScreen(
-                articleService: widget.articleService,
-                onGamesSelected: () => setState(() => _showReviews = false),
-                onOpenSettings: () => widget.onOpenSettings(context),
-                onOpenReview: (article) => widget.onOpenArticle(article.id),
-                onSelectTab: _selectTab,
-                selectedTab: _selectedTab,
-              )
-            : HomeScreen(
-                articleService: widget.articleService,
-                onOpenArticle: (article) => widget.onOpenArticle(article.id),
-                onOpenSettings: () => widget.onOpenSettings(context),
-                onReviewsSelected: () => setState(() => _showReviews = true),
-                onSelectTab: _selectTab,
-                selectedTab: _selectedTab,
-              ),
+        HomeScreen(
+          articleService: widget.articleService,
+          selectedFeed: _selectedFeed,
+          onFeedSelected: (feed) => setState(() => _selectedFeed = feed),
+          onOpenArticle: (article) => widget.onOpenArticle(article.id),
+          onOpenSettings: () => widget.onOpenSettings(context),
+          onSelectTab: _selectTab,
+          selectedTab: _selectedTab,
+        ),
         SearchScreen(
           articleService: widget.articleService,
           onOpenArticle: (article) => widget.onOpenArticle(article.id),

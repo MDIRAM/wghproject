@@ -74,6 +74,13 @@ def _migrate_legacy_schema() -> None:
                 connection.exec_driver_sql(
                     "ALTER TABLE users ADD COLUMN hashed_password VARCHAR(256) NOT NULL DEFAULT ''"
                 )
+            if "google_sub" not in columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE users ADD COLUMN google_sub VARCHAR(255) NULL"
+                )
+                connection.exec_driver_sql(
+                    "ALTER TABLE users ADD CONSTRAINT uq_users_google_sub UNIQUE (google_sub)"
+                )
             if "auth_provider" in columns:
                 connection.exec_driver_sql(
                     "ALTER TABLE users MODIFY COLUMN auth_provider VARCHAR(50) NULL"
@@ -101,6 +108,10 @@ def _migrate_legacy_schema() -> None:
             columns = {
                 column["name"] for column in inspector.get_columns("articles")
             }
+            if "section" not in columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE articles ADD COLUMN section VARCHAR(20) NOT NULL DEFAULT 'games'"
+                )
             if "cover_image" in columns and "cover_image_url" not in columns:
                 connection.exec_driver_sql(
                     "ALTER TABLE articles CHANGE COLUMN cover_image cover_image_url VARCHAR(500) NOT NULL"

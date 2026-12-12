@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_config.dart';
 import '../models/article.dart';
 import '../theme/app_theme.dart';
+import 'review_score_badge.dart';
 
 class ArticleCard extends StatelessWidget {
   const ArticleCard({super.key, required this.article, required this.onTap});
@@ -13,6 +14,7 @@ class ArticleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final articleKind = article.type == 'review' ? 'REVIEW' : 'NEWS';
     return InkWell(
       key: Key('openArticle-${article.id}'),
       onTap: onTap,
@@ -28,44 +30,33 @@ class ArticleCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 166,
               width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(
-                    ApiConfig.resolveImageUrl(article.coverImageUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Image.asset(
-                      article.type == 'review'
-                          ? 'assets/images/sekiro_review.png'
-                          : 'assets/images/elden_ring_guide.png',
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      ApiConfig.resolveImageUrl(article.coverImageUrl),
                       fit: BoxFit.cover,
-                    ),
-                  ),
-                  if (article.reviewScore != null)
-                    Positioned(
-                      top: 11,
-                      right: 11,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: dark ? AppTheme.darkBlue : AppTheme.blue,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Text(
-                          '${article.reviewScore}',
-                          style: TextStyle(
-                            color: dark ? AppTheme.darkSurface : Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                      errorBuilder: (_, _, _) => Image.asset(
+                        article.type == 'review'
+                            ? 'assets/images/sekiro_review.png'
+                            : 'assets/images/elden_ring_guide.png',
+                        fit: BoxFit.cover,
                       ),
                     ),
-                ],
+                    if (article.reviewScore != null)
+                      Positioned(
+                        top: 11,
+                        right: 11,
+                        child: ReviewScoreBadge(
+                          score: article.reviewScore!,
+                          size: 48,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
             Padding(
@@ -74,7 +65,7 @@ class ArticleCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${article.gameTitle} · ${article.type.toUpperCase()}',
+                    '${article.gameTitle} · $articleKind',
                     style: TextStyle(
                       color: dark ? AppTheme.darkBlue : AppTheme.blue,
                       fontSize: 11,

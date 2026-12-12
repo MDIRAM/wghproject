@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/api_config.dart';
 import '../models/article.dart';
-import '../models/comment.dart';
 import '../services/article_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'comments_screen.dart';
 
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
@@ -29,10 +30,7 @@ class ArticleScreen extends StatefulWidget {
 
 class _ArticleScreenState extends State<ArticleScreen> {
   late Future<Article> _article;
-  Future<List<Comment>>? _comments;
-  final _commentController = TextEditingController();
   bool _bookmarkBusy = false;
-  bool _commentBusy = false;
 
   @override
   void initState() {
@@ -46,15 +44,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     if (oldWidget.articleId != widget.articleId) _loadArticle();
   }
 
-  @override
-  void dispose() {
-    _commentController.dispose();
-    super.dispose();
-  }
-
   void _loadArticle() {
     _article = widget.articleService.getArticleDetail(widget.articleId);
-    _comments = _article.then((article) => article.comments);
   }
 
   @override
@@ -67,6 +58,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             future: _article,
             busy: _bookmarkBusy,
             onToggleBookmark: _toggleBookmark,
+            onShare: _shareArticle,
           ),
           Divider(height: 1, color: AppTheme.borderFor(context)),
           Expanded(
@@ -98,7 +90,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
       children: [
         Text(
-          '${article.gameTitle} / ${article.type.toUpperCase()}',
+          '${article.gameTitle} / ${article.type == 'review' ? 'REVIEW' : 'NEWS'}',
           style: _eyebrowStyle(context),
         ),
         const SizedBox(height: 13),
@@ -133,15 +125,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
           borderRadius: BorderRadius.circular(9),
           child: Image.network(
             ApiConfig.resolveImageUrl(article.coverImageUrl),
-            height: 194,
             width: double.infinity,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             errorBuilder: (_, _, _) => Image.asset(
               isReview
                   ? 'assets/images/sekiro_review.png'
                   : 'assets/images/elden_ring_article.png',
-              height: 194,
-              fit: BoxFit.cover,
+              width: double.infinity,
+              fit: BoxFit.contain,
             ),
           ),
         ),
@@ -150,16 +141,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
           article.gameTitle,
           style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 11),
         ),
-        if (isReview) ...[
-          const SizedBox(height: 22),
-          _ReviewVerdict(article: article),
-        ],
         if (!isReview && (article.calloutTip?.isNotEmpty ?? false)) ...[
           const SizedBox(height: 22),
           _Callout(text: article.calloutTip!),
         ],
         const SizedBox(height: 22),
         ..._contentWidgets(article.content),
+        if (isReview) ...[
+          const SizedBox(height: 14),
+          _ReviewVerdict(article: article),
+        ],
         if (article.nextArticle != null) ...[
           const SizedBox(height: 22),
           Divider(color: AppTheme.borderFor(context)),
@@ -184,46 +175,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
           ),
         ],
         const SizedBox(height: 22),
-        Divider(color: AppTheme.borderFor(context)),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Text(
-              'Conversation',
-              style: TextStyle(
-                color: AppTheme.inkFor(context),
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              '${article.comments.length} comments',
-              style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 12),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        if (widget.authService.currentUser == null)
-          OutlinedButton.icon(
-            onPressed: () async {
-              await widget.onRequireLogin();
-              if (mounted) setState(() {});
-            },
-            icon: const Icon(Icons.lock_outline),
-            label: const Text('Login untuk menulis komentar'),
-          )
-        else
-          _CommentComposer(
-            controller: _commentController,
-            busy: _commentBusy,
-            onPost: () => _postComment(article.id),
-          ),
-        const SizedBox(height: 14),
-        _CommentList(
-          future: _comments!,
-          onRetry: () => setState(
-            () => _comments = widget.articleService.getComments(article.id),
+        SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: FilledButton.icon(
+            key: const Key('showComments'),
+            onPressed: () => _openComments(article),
+            icon: const Icon(Icons.forum_outlined),
+            label: Text('Show Comments (${article.comments.length})'),
           ),
         ),
       ],
@@ -297,23 +256,31 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  Future<void> _postComment(int articleId) async {
-    final body = _commentController.text.trim();
-    if (body.isEmpty) return;
-    setState(() => _commentBusy = true);
+  Future<void> _openComments(Article article) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CommentsScreen(
+          articleId: article.id,
+          articleService: widget.articleService,
+          authService: widget.authService,
+          onRequireLogin: widget.onRequireLogin,
+        ),
+      ),
+    );
+    if (mounted) setState(_loadArticle);
+  }
+
+  Future<void> _shareArticle(Article article) async {
+    final text = [
+      article.title,
+      if (article.summary.isNotEmpty) article.summary,
+    ].join('\n\n');
     try {
-      await widget.articleService.postComment(articleId, body);
-      _commentController.clear();
-      if (mounted) {
-        setState(() {
-          _article = widget.articleService.getArticleDetail(articleId);
-          _comments = _article.then((article) => article.comments);
-        });
-      }
+      await SharePlus.instance.share(
+        ShareParams(text: text, subject: article.title),
+      );
     } catch (error) {
       if (mounted) _showError(error);
-    } finally {
-      if (mounted) setState(() => _commentBusy = false);
     }
   }
 
@@ -328,11 +295,13 @@ class _ArticleHeader extends StatelessWidget {
     required this.future,
     required this.busy,
     required this.onToggleBookmark,
+    required this.onShare,
   });
 
   final Future<Article> future;
   final bool busy;
   final ValueChanged<Article> onToggleBookmark;
+  final Future<void> Function(Article) onShare;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -360,21 +329,37 @@ class _ArticleHeader extends StatelessWidget {
           future: future,
           builder: (context, snapshot) {
             final article = snapshot.data;
-            if (article == null) return const SizedBox(width: 48);
-            return IconButton(
-              key: const Key('bookmarkButton'),
-              onPressed: busy ? null : () => onToggleBookmark(article),
-              tooltip: article.isBookmarked
-                  ? 'Remove bookmark'
-                  : 'Save bookmark',
-              icon: Icon(
-                article.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                color: article.isBookmarked
-                    ? (Theme.of(context).brightness == Brightness.dark
-                          ? AppTheme.darkBlue
-                          : AppTheme.blue)
-                    : AppTheme.inkFor(context),
-              ),
+            if (article == null) return const SizedBox(width: 96);
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: const Key('bookmarkButton'),
+                  onPressed: busy ? null : () => onToggleBookmark(article),
+                  tooltip: article.isBookmarked
+                      ? 'Remove bookmark'
+                      : 'Save bookmark',
+                  icon: Icon(
+                    article.isBookmarked
+                        ? Icons.bookmark
+                        : Icons.bookmark_border,
+                    color: article.isBookmarked
+                        ? (Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.darkBlue
+                              : AppTheme.blue)
+                        : AppTheme.inkFor(context),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('shareButton'),
+                  onPressed: () => onShare(article),
+                  tooltip: 'Share article',
+                  icon: Icon(
+                    Icons.ios_share_outlined,
+                    color: AppTheme.inkFor(context),
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -391,50 +376,126 @@ class _ReviewVerdict extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.darkBlue : AppTheme.blue;
+    final verdict = article.verdict?.trim() ?? '';
+    final separatorIndex = verdict.indexOf('—');
+    final verdictLabel = separatorIndex > 0
+        ? verdict.substring(0, separatorIndex).trim()
+        : null;
+    final verdictDescription = separatorIndex > 0
+        ? verdict.substring(separatorIndex + 1).trim()
+        : verdict;
+    final score = article.reviewScore;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 17, 20, 19),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF21314F) : const Color(0xFFEDF3FF),
-        border: Border(
-          top: BorderSide(
-            color: dark ? AppTheme.darkBlue : AppTheme.blue,
-            width: 3,
-          ),
+        color: isDark ? AppTheme.darkRaised : const Color(0xFFF0F4FF),
+        border: Border.all(
+          color: isDark ? AppTheme.darkBorder : const Color(0xFFD8E2FF),
         ),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'WGH VERDICT',
-            style: TextStyle(
-              color: AppTheme.inkFor(context),
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'WGH REVIEW',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Penilaian editorial',
+                      style: TextStyle(
+                        color: AppTheme.mutedFor(context),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (score != null) ...[
+                Text(
+                  score.toStringAsFixed(score % 1 == 0 ? 0 : 1),
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 42,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -1.5,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 17),
+                  child: Text(
+                    '/10',
+                    style: TextStyle(
+                      color: AppTheme.mutedFor(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-          if (article.reviewScore != null)
-            Text(
-              article.reviewScore!.toStringAsFixed(
-                article.reviewScore! % 1 == 0 ? 0 : 1,
-              ),
-              style: TextStyle(
-                color: dark ? AppTheme.darkBlue : AppTheme.blue,
-                fontSize: 68,
-                height: 1,
-                fontWeight: FontWeight.w800,
+          if (score != null) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: (score / 10).clamp(0.0, 1.0).toDouble(),
+                minHeight: 6,
+                color: accent,
+                backgroundColor: AppTheme.borderFor(context),
               ),
             ),
-          if (article.verdict?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 10),
+          ],
+          if (verdict.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Divider(color: AppTheme.borderFor(context), height: 1),
+            const SizedBox(height: 16),
+            if (verdictLabel != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  verdictLabel.toUpperCase(),
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Text(
-              article.verdict!,
+              verdictDescription,
               style: TextStyle(
                 color: AppTheme.inkFor(context),
                 fontSize: 14,
-                height: 1.55,
+                height: 1.6,
               ),
             ),
           ],
@@ -496,148 +557,6 @@ class _Callout extends StatelessWidget {
                   color: AppTheme.inkFor(context),
                   fontSize: 14,
                   height: 1.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _CommentComposer extends StatelessWidget {
-  const _CommentComposer({
-    required this.controller,
-    required this.busy,
-    required this.onPost,
-  });
-
-  final TextEditingController controller;
-  final bool busy;
-  final VoidCallback onPost;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      TextField(
-        key: const Key('commentField'),
-        controller: controller,
-        minLines: 3,
-        maxLines: 5,
-        maxLength: 5000,
-        decoration: InputDecoration(
-          hintText: 'Write a comment...',
-          filled: true,
-          fillColor: Theme.of(context).brightness == Brightness.dark
-              ? AppTheme.darkRaised
-              : const Color(0xFFF3F5F8),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(11),
-            borderSide: BorderSide(color: AppTheme.borderFor(context)),
-          ),
-        ),
-      ),
-      SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: FilledButton(
-          key: const Key('postComment'),
-          onPressed: busy ? null : onPost,
-          child: Text(busy ? 'Mengirim...' : 'Post Comment'),
-        ),
-      ),
-    ],
-  );
-}
-
-class _CommentList extends StatelessWidget {
-  const _CommentList({required this.future, required this.onRetry});
-
-  final Future<List<Comment>> future;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Comment>>(
-    future: future,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Padding(
-          padding: EdgeInsets.all(18),
-          child: Center(child: CircularProgressIndicator()),
-        );
-      }
-      if (snapshot.hasError || !snapshot.hasData) {
-        return TextButton(
-          onPressed: onRetry,
-          child: Text(
-            'Komentar gagal dimuat. Coba lagi. ${snapshot.error ?? ''}',
-          ),
-        );
-      }
-      if (snapshot.data!.isEmpty) {
-        return Text(
-          'Belum ada komentar.',
-          style: TextStyle(color: AppTheme.mutedFor(context)),
-        );
-      }
-      return Column(
-        children: [
-          for (final comment in snapshot.data!) _CommentItem(comment: comment),
-        ],
-      );
-    },
-  );
-}
-
-class _CommentItem extends StatelessWidget {
-  const _CommentItem({required this.comment});
-
-  final Comment comment;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 15),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: AppTheme.borderFor(context))),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundImage: comment.avatarUrl == null
-              ? null
-              : NetworkImage(comment.avatarUrl!),
-          child: comment.avatarUrl == null ? Text(comment.userInitials) : null,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                comment.userName,
-                style: TextStyle(
-                  color: AppTheme.inkFor(context),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                comment.body,
-                style: TextStyle(
-                  color: AppTheme.inkFor(context),
-                  fontSize: 15,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                comment.createdAt.toLocal().toString().substring(0, 16),
-                style: TextStyle(
-                  color: AppTheme.mutedFor(context),
-                  fontSize: 10,
                 ),
               ),
             ],

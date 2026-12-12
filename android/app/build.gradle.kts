@@ -44,6 +44,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // Pin googleid to a version compatible with GMS on Android API 34 emulator images.
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+}
+
 flutter {
     source = "../.."
 }

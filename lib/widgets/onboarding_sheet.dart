@@ -6,29 +6,18 @@ class OnboardingSheet extends StatefulWidget {
   const OnboardingSheet({
     super.key,
     required this.onStayLoggedOut,
-    required this.onSignIn,
-    required this.onDemoLogin,
+    required this.onGoogleSignIn,
   });
 
   final VoidCallback onStayLoggedOut;
-  final Future<void> Function(String username, String password) onSignIn;
-  final VoidCallback onDemoLogin;
+  final Future<void> Function() onGoogleSignIn;
 
   @override
   State<OnboardingSheet> createState() => _OnboardingSheetState();
 }
 
 class _OnboardingSheetState extends State<OnboardingSheet> {
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
   bool _busy = false;
-
-  @override
-  void dispose() {
-    _usernameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -71,7 +60,7 @@ class _OnboardingSheetState extends State<OnboardingSheet> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Log In or Create Account',
+                'Sign in with Google',
                 style: TextStyle(
                   color: AppTheme.inkFor(context),
                   fontSize: 27,
@@ -81,7 +70,7 @@ class _OnboardingSheetState extends State<OnboardingSheet> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Masuk untuk menyimpan panduan dan ikut berdiskusi, atau lanjutkan membaca sebagai Guest.',
+                'Masuk untuk menyimpan artikel dan ikut berdiskusi, atau lanjutkan sebagai Guest.',
                 style: TextStyle(
                   color: AppTheme.mutedFor(context),
                   fontSize: 14,
@@ -89,57 +78,21 @@ class _OnboardingSheetState extends State<OnboardingSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
-                key: const Key('loginUsername'),
-                controller: _usernameController,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const Key('loginPassword'),
-                controller: _passwordController,
-                obscureText: true,
-                onSubmitted: (_) => _login(),
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: FilledButton(
-                  key: const Key('loginButton'),
-                  onPressed: _busy ? null : _login,
+                  key: const Key('googleLoginButton'),
+                  onPressed: _busy ? null : _signInWithGoogle,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.blue,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: Text(_busy ? 'Logging in...' : 'Log In'),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: OutlinedButton(
-                  key: const Key('demoLogin'),
-                  onPressed: _busy ? null : widget.onDemoLogin,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.inkFor(context),
-                    side: BorderSide(color: AppTheme.borderFor(context)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                  child: Text(
+                    _busy ? 'Connecting...' : 'Continue with Google',
                   ),
-                  child: const Text('Continue as loki (Demo)'),
                 ),
               ),
               const SizedBox(height: 10),
@@ -178,13 +131,10 @@ class _OnboardingSheetState extends State<OnboardingSheet> {
     ),
   );
 
-  Future<void> _login() async {
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
-    if (username.isEmpty || password.isEmpty) return;
+  Future<void> _signInWithGoogle() async {
     setState(() => _busy = true);
     try {
-      await widget.onSignIn(username, password);
+      await widget.onGoogleSignIn();
     } finally {
       if (mounted) setState(() => _busy = false);
     }

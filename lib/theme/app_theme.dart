@@ -14,7 +14,7 @@ abstract final class AppTheme {
 
   static final light = ThemeData(
     useMaterial3: true,
-    scaffoldBackgroundColor: Colors.white,
+    scaffoldBackgroundColor: const Color(0xFFF7F8F9),
     colorScheme: ColorScheme.fromSeed(
       seedColor: blue,
       primary: blue,
@@ -51,5 +51,7 @@ abstract final class AppTheme {
       Theme.of(context).brightness == Brightness.dark ? darkBorder : border;
 
   static Color raisedFor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? darkRaised : Colors.white;
+      Theme.of(context).brightness == Brightness.dark
+      ? darkRaised
+      : Colors.white;
 }

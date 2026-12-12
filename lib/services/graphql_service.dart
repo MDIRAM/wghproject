@@ -16,7 +16,7 @@ class GraphQLService {
     String query, {
     Map<String, dynamic> variables = const {},
   }) async {
-    final response = await _client.post(
+    Future<http.Response> sendRequest() => _client.post(
       Uri.parse(ApiConfig.graphqlUrl),
       headers: {
         ..._auth.authorizationHeaders,
@@ -24,6 +24,14 @@ class GraphQLService {
       },
       body: jsonEncode({'query': query, 'variables': variables}),
     );
+
+    var response = await sendRequest();
+    if (response.statusCode == 401 && _auth.accessToken != null) {
+      await _auth.invalidateSession();
+      if (!query.trimLeft().startsWith('mutation')) {
+        response = await sendRequest();
+      }
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException('GraphQL request failed (${response.statusCode}).');
     }

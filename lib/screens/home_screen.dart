@@ -5,21 +5,25 @@ import '../services/article_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/article_feed.dart';
 
+enum HomeFeed { games, gameReviews, movies }
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.articleService,
+    required this.selectedFeed,
+    required this.onFeedSelected,
     required this.onOpenArticle,
     required this.onOpenSettings,
-    required this.onReviewsSelected,
     required this.onSelectTab,
     required this.selectedTab,
   });
 
   final ArticleService articleService;
+  final HomeFeed selectedFeed;
+  final ValueChanged<HomeFeed> onFeedSelected;
   final ValueChanged<Article> onOpenArticle;
   final VoidCallback onOpenSettings;
-  final VoidCallback onReviewsSelected;
   final ValueChanged<int> onSelectTab;
   final int selectedTab;
 
@@ -34,105 +38,25 @@ class HomeScreen extends StatelessWidget {
           Divider(height: 1, color: AppTheme.borderFor(context)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 19),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FeedFilters(onReviewsSelected: onReviewsSelected),
-                const SizedBox(height: 19),
-                Text(
-                  'Your next adventure.',
-                  style: TextStyle(
-                    color: AppTheme.inkFor(context),
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-              ],
+            child: _FeedFilters(
+              selectedFeed: selectedFeed,
+              onSelected: onFeedSelected,
             ),
           ),
           Expanded(
             child: ArticleFeed(
               service: articleService,
-              type: 'guide',
+              type: switch (selectedFeed) {
+                HomeFeed.games => 'games',
+                HomeFeed.gameReviews => 'game_reviews',
+                HomeFeed.movies => 'movies',
+              },
               onOpenArticle: onOpenArticle,
-              emptyMessage: 'Belum ada panduan.',
-            ),
-          ),
-        ],
-      ),
-    ),
-    bottomNavigationBar: AppBottomNavigation(
-      selectedTab: selectedTab,
-      onSelectTab: onSelectTab,
-    ),
-  );
-}
-
-class ReviewScreen extends StatelessWidget {
-  const ReviewScreen({
-    super.key,
-    required this.articleService,
-    required this.onGamesSelected,
-    required this.onOpenSettings,
-    required this.onOpenReview,
-    required this.onSelectTab,
-    required this.selectedTab,
-  });
-
-  final ArticleService articleService;
-  final VoidCallback onGamesSelected;
-  final VoidCallback onOpenSettings;
-  final ValueChanged<Article> onOpenReview;
-  final ValueChanged<int> onSelectTab;
-  final int selectedTab;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          _Header(onOpenSettings: onOpenSettings),
-          Divider(height: 1, color: AppTheme.borderFor(context)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FeedFilters(
-                  onReviewsSelected: _noop,
-                  onGamesSelected: onGamesSelected,
-                  reviewsSelected: true,
-                ),
-                const SizedBox(height: 19),
-                Text(
-                  'Reviews.',
-                  style: TextStyle(
-                    color: AppTheme.inkFor(context),
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Catatan bermain dan penilaian dari WGH.',
-                  style: TextStyle(
-                    color: AppTheme.mutedFor(context),
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ArticleFeed(
-              service: articleService,
-              type: 'review',
-              onOpenArticle: onOpenReview,
-              emptyMessage: 'Belum ada review.',
+              emptyMessage: switch (selectedFeed) {
+                HomeFeed.games => 'Belum ada berita game.',
+                HomeFeed.gameReviews => 'Belum ada review game.',
+                HomeFeed.movies => 'Belum ada berita atau review film.',
+              },
             ),
           ),
         ],
@@ -154,8 +78,9 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: 63,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Stack(
+        alignment: Alignment.center,
         children: [
           Text(
             'WGH',
@@ -168,15 +93,17 @@ class _Header extends StatelessWidget {
               letterSpacing: -1,
             ),
           ),
-          const Spacer(),
-          IconButton(
-            key: const Key('homeSettingsButton'),
-            onPressed: onOpenSettings,
-            tooltip: 'Settings',
-            icon: Icon(
-              Icons.settings_outlined,
-              color: AppTheme.inkFor(context),
-              size: 23,
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              key: const Key('homeSettingsButton'),
+              onPressed: onOpenSettings,
+              tooltip: 'Settings',
+              icon: Icon(
+                Icons.settings_outlined,
+                color: AppTheme.inkFor(context),
+                size: 23,
+              ),
             ),
           ),
         ],
@@ -186,31 +113,35 @@ class _Header extends StatelessWidget {
 }
 
 class _FeedFilters extends StatelessWidget {
-  const _FeedFilters({
-    required this.onReviewsSelected,
-    this.onGamesSelected,
-    this.reviewsSelected = false,
-  });
+  const _FeedFilters({required this.selectedFeed, required this.onSelected});
 
-  final VoidCallback onReviewsSelected;
-  final VoidCallback? onGamesSelected;
-  final bool reviewsSelected;
+  final HomeFeed selectedFeed;
+  final ValueChanged<HomeFeed> onSelected;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      _FilterChip(
-        label: 'GAMES',
-        selected: !reviewsSelected,
-        onTap: onGamesSelected,
-      ),
-      const SizedBox(width: 8),
-      _FilterChip(
-        label: 'REVIEWS',
-        selected: reviewsSelected,
-        onTap: onReviewsSelected,
-      ),
-    ],
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        _FilterChip(
+          label: 'GAMES',
+          selected: selectedFeed == HomeFeed.games,
+          onTap: () => onSelected(HomeFeed.games),
+        ),
+        const SizedBox(width: 8),
+        _FilterChip(
+          label: 'GAME REVIEWS',
+          selected: selectedFeed == HomeFeed.gameReviews,
+          onTap: () => onSelected(HomeFeed.gameReviews),
+        ),
+        const SizedBox(width: 8),
+        _FilterChip(
+          label: 'MOVIES',
+          selected: selectedFeed == HomeFeed.movies,
+          onTap: () => onSelected(HomeFeed.movies),
+        ),
+      ],
+    ),
   );
 }
 
@@ -258,8 +189,6 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-void _noop() {}
-
 class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
     super.key,
@@ -283,7 +212,7 @@ class AppBottomNavigation extends StatelessWidget {
         children: [
           _NavigationItem(
             icon: Icons.home_outlined,
-            label: 'Beranda',
+            label: 'News',
             selected: selectedTab == 0,
             onTap: () => onSelectTab(0),
           ),

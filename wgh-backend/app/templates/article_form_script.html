@@ -1,0 +1,486 @@
+<style>
+dialog.cover-crop-dialog {
+  width: min(1120px, 96vw);
+  max-width: none;
+  max-height: 94vh;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 16px;
+  color: #172033;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+}
+
+dialog.cover-crop-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.cover-crop-shell {
+  padding: 24px;
+}
+
+.cover-crop-header,
+.cover-crop-footer,
+.cover-crop-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cover-crop-header,
+.cover-crop-footer {
+  justify-content: space-between;
+}
+
+.cover-crop-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.cover-crop-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 24px;
+  margin: 20px 0;
+}
+
+.cover-crop-stage,
+.cover-crop-card-image {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #101725;
+}
+
+.cover-crop-stage {
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #526078;
+  touch-action: none;
+  cursor: grab;
+}
+
+.cover-crop-stage:active {
+  cursor: grabbing;
+}
+
+.cover-crop-stage canvas,
+.cover-crop-card-image canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cover-crop-controls input[type="range"] {
+  flex: 1;
+  min-width: 100px;
+}
+
+.cover-crop-card {
+  overflow: hidden;
+  border: 1px solid #d5dce7;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 5px 16px rgba(20, 32, 52, 0.12);
+}
+
+.cover-crop-card-copy {
+  padding: 14px;
+}
+
+.cover-crop-card-kind {
+  color: #2453c6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cover-crop-card-title {
+  margin: 7px 0;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.cover-crop-card-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #667085;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cover-crop-status {
+  min-height: 1.4em;
+  color: #b42318;
+}
+
+.cover-crop-footer {
+  justify-content: flex-end;
+  border-top: 1px solid #e6eaf0;
+  padding-top: 16px;
+}
+
+@media (max-width: 760px) {
+  .cover-crop-shell {
+    padding: 16px;
+  }
+
+  .cover-crop-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+</style>
+
+<script>
+(() => {
+  const fileInput = document.getElementById("cover_image_upload");
+  const imageUrlField = document.getElementById("cover_image_url");
+  if (!fileInput || !imageUrlField) return;
+
+  const uploadColumn = fileInput.parentElement;
+  if (!uploadColumn) return;
+
+  fileInput.hidden = true;
+  const openButton = document.createElement("button");
+  openButton.type = "button";
+  openButton.className = "btn btn-outline-primary";
+  openButton.textContent = imageUrlField.value
+    ? "Atur potongan gambar"
+    : "Pilih gambar & atur potongan";
+  uploadColumn.append(openButton);
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "cover-crop-dialog";
+  dialog.setAttribute("aria-labelledby", "cover-crop-title");
+  dialog.innerHTML = `
+    <div class="cover-crop-shell">
+      <header class="cover-crop-header">
+        <h2 id="cover-crop-title">Atur Potongan Gambar &amp; Cover (16:9)</h2>
+        <button type="button" class="btn btn-light" data-close aria-label="Tutup">Tutup</button>
+      </header>
+      <div class="cover-crop-grid">
+        <section>
+          <p>Geser gambar untuk mengatur fokus. Bingkai kartu selalu 16:9.</p>
+          <canvas class="cover-crop-stage" width="960" height="540" aria-label="Area crop gambar"></canvas>
+          <div class="cover-crop-controls mt-3">
+            <button type="button" class="btn btn-light" data-zoom-out aria-label="Kurangi zoom">-</button>
+            <input type="range" min="30" max="200" step="1" value="100" data-scale aria-label="Skala gambar">
+            <button type="button" class="btn btn-light" data-zoom-in aria-label="Tambah zoom">+</button>
+            <output data-scale-value>100%</output>
+            <button type="button" class="btn btn-outline-secondary" data-reset>Reset</button>
+          </div>
+          <button type="button" class="btn btn-link px-0 mt-2" data-change-image>Pilih gambar lain</button>
+        </section>
+        <aside>
+          <h3>Pratinjau di Kartu 16:9</h3>
+          <div class="cover-crop-card">
+            <div class="cover-crop-card-image">
+              <canvas width="480" height="270" data-card-preview></canvas>
+            </div>
+            <div class="cover-crop-card-copy">
+              <div class="cover-crop-card-kind" data-card-kind></div>
+              <h4 class="cover-crop-card-title" data-card-title></h4>
+              <div class="cover-crop-card-summary" data-card-summary></div>
+            </div>
+          </div>
+          <p class="text-muted mt-2">Ruang kosong di bingkai diisi latar buram dari gambar yang sama.</p>
+          <div class="cover-crop-status" role="status" aria-live="polite" data-status></div>
+        </aside>
+      </div>
+      <footer class="cover-crop-footer">
+        <button type="button" class="btn btn-light" data-cancel>Batal</button>
+        <button type="button" class="btn btn-primary" data-apply>Terapkan Potongan</button>
+      </footer>
+    </div>
+  `;
+  document.body.append(dialog);
+
+  const stage = dialog.querySelector(".cover-crop-stage");
+  const stageContext = stage.getContext("2d");
+  const cardCanvas = dialog.querySelector("[data-card-preview]");
+  const cardContext = cardCanvas.getContext("2d");
+  const scaleSlider = dialog.querySelector("[data-scale]");
+  const scaleValue = dialog.querySelector("[data-scale-value]");
+  const status = dialog.querySelector("[data-status]");
+  const applyButton = dialog.querySelector("[data-apply]");
+  const titleField = document.getElementById("title");
+  const summaryField = document.getElementById("summary");
+  const gameField = document.getElementById("game_title");
+  const typeField = document.getElementById("type");
+  let sourceImage;
+  let sourceObjectUrl;
+  let panX = 0;
+  let panY = 0;
+  let dragStart;
+
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  function drawCover(context, width, height, showFrame = false) {
+    if (!sourceImage) return;
+
+    const coverScale = Math.max(
+      width / sourceImage.naturalWidth,
+      height / sourceImage.naturalHeight,
+    );
+    const backgroundWidth = sourceImage.naturalWidth * coverScale;
+    const backgroundHeight = sourceImage.naturalHeight * coverScale;
+    const blur = Math.max(12, Math.round(height * 0.07));
+
+    context.clearRect(0, 0, width, height);
+    context.save();
+    context.filter = `blur(${blur}px)`;
+    context.drawImage(
+      sourceImage,
+      (width - backgroundWidth) / 2 - blur,
+      (height - backgroundHeight) / 2 - blur,
+      backgroundWidth + blur * 2,
+      backgroundHeight + blur * 2,
+    );
+    context.restore();
+
+    context.fillStyle = "rgba(0, 0, 0, 0.28)";
+    context.fillRect(0, 0, width, height);
+
+    const scale = coverScale * (Number(scaleSlider.value) / 100);
+    const imageWidth = sourceImage.naturalWidth * scale;
+    const imageHeight = sourceImage.naturalHeight * scale;
+    const x = (width - imageWidth) / 2 + panX * width;
+    const y = (height - imageHeight) / 2 + panY * height;
+    context.drawImage(sourceImage, x, y, imageWidth, imageHeight);
+
+    if (showFrame) {
+      context.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      context.lineWidth = Math.max(2, width / 480);
+      context.strokeRect(
+        context.lineWidth,
+        context.lineWidth,
+        width - context.lineWidth * 2,
+        height - context.lineWidth * 2,
+      );
+    }
+  }
+
+  function render() {
+    if (!sourceImage) return;
+    drawCover(stageContext, stage.width, stage.height, true);
+    drawCover(cardContext, cardCanvas.width, cardCanvas.height);
+    scaleValue.textContent = `${scaleSlider.value}%`;
+  }
+
+  function updateCardText() {
+    const articleType = typeField?.value;
+    const kind = articleType === "guide"
+      ? "Konten lama"
+      : (articleType || "news").toUpperCase();
+    dialog.querySelector("[data-card-kind]").textContent =
+      `${gameField?.value || "Game / Film"} · ${kind}`;
+    dialog.querySelector("[data-card-title]").textContent =
+      titleField?.value || "Judul artikel";
+    dialog.querySelector("[data-card-summary]").textContent =
+      summaryField?.value || "Ringkasan artikel akan terlihat di sini.";
+  }
+
+  function openEditor() {
+    if (!sourceImage) {
+      fileInput.click();
+      return;
+    }
+    status.textContent = "";
+    updateCardText();
+    render();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function loadSource(source, onError, shouldOpen = true) {
+    const image = new Image();
+    try {
+      const sourceUrl = new URL(source, window.location.href);
+      if (
+        (sourceUrl.protocol === "http:" || sourceUrl.protocol === "https:")
+        && sourceUrl.origin !== window.location.origin
+      ) {
+        image.crossOrigin = "anonymous";
+      }
+    } catch {
+      onError("Alamat gambar tidak valid. Pilih file gambar dari perangkat.");
+      return;
+    }
+
+    image.onload = () => {
+      sourceImage = image;
+      panX = 0;
+      panY = 0;
+      scaleSlider.value = "100";
+      if (shouldOpen) openEditor();
+    };
+    image.onerror = () => onError(
+      "Gambar ini tidak dapat diedit dari URL-nya. Pilih file gambar dari perangkat.",
+    );
+    image.src = source;
+  }
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    sourceImage = undefined;
+    if (sourceObjectUrl) URL.revokeObjectURL(sourceObjectUrl);
+    sourceObjectUrl = URL.createObjectURL(file);
+    fileInput.value = "";
+    loadSource(sourceObjectUrl, (message) => {
+      status.textContent = message;
+    });
+  });
+
+  openButton.addEventListener("click", () => {
+    if (sourceImage) {
+      openEditor();
+      return;
+    }
+    if (imageUrlField.value) {
+      status.textContent = "Memuat gambar...";
+      loadSource(imageUrlField.value, (message) => {
+        status.textContent = message;
+        fileInput.click();
+      });
+      return;
+    }
+    fileInput.click();
+  });
+
+  dialog.querySelector("[data-change-image]").addEventListener("click", () => {
+    fileInput.click();
+  });
+  dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+  dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());
+
+  scaleSlider.addEventListener("input", render);
+  dialog.querySelector("[data-zoom-out]").addEventListener("click", () => {
+    scaleSlider.value = String(clamp(Number(scaleSlider.value) - 5, 30, 200));
+    render();
+  });
+  dialog.querySelector("[data-zoom-in]").addEventListener("click", () => {
+    scaleSlider.value = String(clamp(Number(scaleSlider.value) + 5, 30, 200));
+    render();
+  });
+  dialog.querySelector("[data-reset]").addEventListener("click", () => {
+    scaleSlider.value = "100";
+    panX = 0;
+    panY = 0;
+    render();
+  });
+
+  stage.addEventListener("pointerdown", (event) => {
+    dragStart = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      panX,
+      panY,
+    };
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!dragStart) return;
+    const rect = stage.getBoundingClientRect();
+    panX = clamp(dragStart.panX + (event.clientX - dragStart.pointerX) / rect.width, -1, 1);
+    panY = clamp(dragStart.panY + (event.clientY - dragStart.pointerY) / rect.height, -1, 1);
+    render();
+  });
+  const stopDragging = () => { dragStart = undefined; };
+  stage.addEventListener("pointerup", stopDragging);
+  stage.addEventListener("pointercancel", stopDragging);
+
+  async function canvasBlob(canvas, type) {
+    return new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob(resolve, type, 0.9);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  applyButton.addEventListener("click", async () => {
+    if (!sourceImage) return;
+
+    applyButton.disabled = true;
+    status.textContent = "Membuat cover dan mengunggah...";
+    try {
+      const output = document.createElement("canvas");
+      output.width = 1280;
+      output.height = 720;
+      const outputContext = output.getContext("2d");
+      if (!outputContext) throw new Error("Canvas tidak dapat digunakan browser ini.");
+      drawCover(outputContext, output.width, output.height);
+
+      let blob = await canvasBlob(output, "image/webp");
+      let extension = "webp";
+      if (!blob || blob.type !== "image/webp") {
+        blob = await canvasBlob(output, "image/jpeg");
+        extension = "jpg";
+      }
+      if (!blob) throw new Error("Gagal membuat gambar hasil crop.");
+
+      const upload = new FormData();
+      upload.append("file", blob, `cover-${Date.now()}.${extension}`);
+      const response = await fetch("/api/v1/upload", {
+        method: "POST",
+        body: upload,
+        credentials: "same-origin",
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.detail || "Upload cover gagal.");
+      }
+      if (!result.url) throw new Error("Server tidak mengembalikan URL gambar.");
+
+      imageUrlField.value = result.url;
+      imageUrlField.dispatchEvent(new Event("change", { bubbles: true }));
+      openButton.textContent = "Atur ulang potongan gambar";
+      status.textContent = "";
+      dialog.close();
+    } catch (error) {
+      status.textContent = error instanceof Error
+        ? error.message
+        : "Gagal mengunggah cover. Coba lagi.";
+    } finally {
+      applyButton.disabled = false;
+    }
+  });
+
+  for (const field of [titleField, summaryField, gameField, typeField]) {
+    field?.addEventListener("input", updateCardText);
+    field?.addEventListener("change", updateCardText);
+  }
+
+  if (imageUrlField.value) {
+    loadSource(imageUrlField.value, () => {}, false);
+  }
+  window.addEventListener("pagehide", () => {
+    if (sourceObjectUrl) URL.revokeObjectURL(sourceObjectUrl);
+  });
+
+  const typeSelect = document.getElementById("type");
+  if (typeSelect && typeSelect.value === "guide") {
+    const typeRow = typeSelect.closest(".form-group");
+    const legacyType = document.createElement("input");
+    legacyType.type = "hidden";
+    legacyType.name = typeSelect.name;
+    legacyType.id = typeSelect.id;
+    legacyType.value = "guide";
+    typeSelect.replaceWith(legacyType);
+    const note = document.createElement("small");
+    note.className = "text-muted";
+    note.textContent =
+      "Jenis artikel lama tetap tersimpan dan tidak tersedia untuk artikel baru.";
+    typeRow.querySelector(".col-sm-10").append(note);
+  } else if (typeSelect) {
+    for (const option of typeSelect.options) {
+      if (option.value === "guide") option.remove();
+    }
+  }
+})();
+</script>

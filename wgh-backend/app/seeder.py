@@ -1,8 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import hash_password
-from app.models import Article, User
+from app.models import Article
 
 SAMPLE_ARTICLES = [
     {
@@ -118,31 +117,14 @@ SAMPLE_ARTICLES = [
 
 
 def seed_database(db: Session) -> None:
-    demo_user = db.scalar(select(User).where(User.username == "loki"))
-    if demo_user is None:
-        db.add(
-            User(
-                username="loki",
-                email="loki@example.com",
-                hashed_password=hash_password("password123"),
-            )
-        )
-    elif not demo_user.hashed_password:
-        demo_user.hashed_password = hash_password("password123")
+    if db.scalar(select(Article.id).limit(1)) is not None:
+        return
 
-    articles_by_slug = {
-        article.slug: article
-        for article in db.scalars(select(Article)).all()
-    }
+    articles_by_slug = {}
     for data in SAMPLE_ARTICLES:
-        article = articles_by_slug.get(data["slug"])
-        if article is None:
-            article = Article(**data, next_article_id=None)
-            db.add(article)
-            articles_by_slug[article.slug] = article
-        else:
-            for key, value in data.items():
-                setattr(article, key, value)
+        article = Article(**data, next_article_id=None)
+        db.add(article)
+        articles_by_slug[article.slug] = article
 
     db.flush()
     first = articles_by_slug["elden-ring-limgrave-barat"]

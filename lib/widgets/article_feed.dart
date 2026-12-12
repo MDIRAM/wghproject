@@ -47,7 +47,9 @@ class _ArticleFeedState extends State<ArticleFeed> {
 
   Future<void> _refresh() async {
     final request = _load();
-    setState(() => _articles = request);
+    setState(() {
+      _articles = request;
+    });
     try {
       await request;
     } catch (_) {

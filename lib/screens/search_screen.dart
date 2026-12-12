@@ -54,7 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 onChanged: _onChanged,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search by game title',
+                  hintText: 'Search games, movies, or topics',
                   hintStyle: TextStyle(color: AppTheme.mutedFor(context)),
                   prefixIcon: Icon(
                     Icons.search,
@@ -92,22 +92,11 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             Expanded(
               child: _query.isEmpty
-                  ? Align(
-                      alignment: Alignment.topLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Text(
-                          'Search guides and reviews by game title or topic.',
-                          style: TextStyle(
-                            color: AppTheme.mutedFor(context),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    )
+                  ? const _SearchLanding()
                   : ArticleFeed(
                       key: ValueKey(_query),
                       service: widget.articleService,
+                      type: 'latest',
                       search: _query,
                       onOpenArticle: widget.onOpenArticle,
                       emptyMessage: 'Tidak ada artikel yang cocok.',
@@ -129,5 +118,62 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) setState(() => _query = value.trim());
     });
+  }
+}
+
+class _SearchLanding extends StatelessWidget {
+  const _SearchLanding();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? AppTheme.darkBlue : AppTheme.blue;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: dark ? AppTheme.darkRaised : const Color(0xFFEEF3FF),
+            border: Border.all(color: AppTheme.borderFor(context)),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.travel_explore_outlined, color: accent),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Find your next favorite read',
+                style: TextStyle(
+                  color: AppTheme.inkFor(context),
+                  fontSize: 22,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                'Search game and movie news, reviews, or a topic you love.',
+                style: TextStyle(
+                  color: AppTheme.mutedFor(context),
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

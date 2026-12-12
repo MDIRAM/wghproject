@@ -59,7 +59,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _refreshBookmarks() async {
     final request = widget.articleService.getMyBookmarks();
-    setState(() => _bookmarks = request);
+    setState(() {
+      _bookmarks = request;
+    });
     try {
       await request;
     } catch (_) {
@@ -149,7 +151,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Row(
                     children: [
                       Text(
-                        'My Bookmarks',
+                        'Saved Articles',
                         style: TextStyle(
                           color: AppTheme.inkFor(context),
                           fontSize: 24,
@@ -268,7 +270,7 @@ class _BookmarkList extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: Text(
-              '${articles.length} saved',
+              '${articles.length} saved articles',
               style: TextStyle(color: AppTheme.mutedFor(context), fontSize: 12),
             ),
           ),
@@ -283,7 +285,7 @@ class _BookmarkList extends StatelessWidget {
           TextButton.icon(
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh),
-            label: const Text('Refresh bookmarks'),
+            label: const Text('Refresh saved articles'),
           ),
         ],
       );
@@ -325,7 +327,7 @@ class _EmptyBookmarks extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Masuk untuk menyimpan panduan dan melihat My Bookmarks Anda.',
+          'Masuk untuk menyimpan berita game dan review ke My Bookmarks.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppTheme.mutedFor(context),
@@ -339,7 +341,7 @@ class _EmptyBookmarks extends StatelessWidget {
           height: 50,
           child: FilledButton(
             onPressed: onSignIn,
-            child: const Text('Continue with Google'),
+            child: const Text('Log In to Save Articles'),
           ),
         ),
       ],

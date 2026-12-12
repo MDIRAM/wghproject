@@ -14,7 +14,6 @@ class User {
   final DateTime createdAt;
 
   String get name => username;
-  String get authProvider => 'password';
 
   factory User.fromJson(Map<String, dynamic> json) => User(
     id: json['id'] as int,

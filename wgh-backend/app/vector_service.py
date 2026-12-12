@@ -61,6 +61,7 @@ def _services() -> tuple[QdrantClient, TextEmbedding]:
 
 def article_embedding_text(article: Article) -> str:
     parts = [
+        article.section,
         article.game_title,
         article.type,
         article.title,
@@ -84,6 +85,7 @@ def sync_article(article: Article) -> None:
                 payload={
                     "article_id": article.id,
                     "type": article.type,
+                    "section": article.section,
                     "game_title": article.game_title,
                     "title": article.title,
                     "slug": article.slug,

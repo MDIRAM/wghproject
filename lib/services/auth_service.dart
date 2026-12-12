@@ -1,16 +1,21 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api_config.dart';
 import '../models/user.dart';
 
-class AuthService {
+class AuthService extends ChangeNotifier {
   AuthService({http.Client? client}) : _client = client ?? http.Client();
 
   static const _tokenKey = 'access_token';
   static const _userKey = 'current_user';
+  static const _authVersionKey = 'auth_version';
+  static const _authVersion = 2;
+  static Future<void>? _googleInitialization;
 
   final http.Client _client;
   String? accessToken;
@@ -23,6 +28,11 @@ class AuthService {
 
   Future<void> initialize() async {
     final preferences = await SharedPreferences.getInstance();
+    if (preferences.getInt(_authVersionKey) != _authVersion) {
+      await preferences.remove(_tokenKey);
+      await preferences.remove(_userKey);
+      await preferences.setInt(_authVersionKey, _authVersion);
+    }
     accessToken = preferences.getString(_tokenKey);
     final userJson = preferences.getString(_userKey);
     if (userJson != null) {
@@ -44,18 +54,61 @@ class AuthService {
     }
   }
 
-  Future<User> login(String username, String password) async {
-    final response = await _client.post(
-      Uri.parse('${ApiConfig.restApiUrl}/auth/login'),
-      headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode({'username': username, 'password': password}),
-    );
-    return _saveAuthResponse(response);
+  Future<User> signInWithGoogle() async {
+    final serverClientId = await _resolveGoogleServerClientId();
+    final googleSignIn = GoogleSignIn.instance;
+    try {
+      await (_googleInitialization ??= googleSignIn.initialize(
+        serverClientId: serverClientId,
+      ));
+    } catch (_) {
+      _googleInitialization = null;
+      rethrow;
+    }
+    if (!googleSignIn.supportsAuthenticate()) {
+      throw const ApiException(
+        'Google Sign-In tidak tersedia di platform ini.',
+      );
+    }
+
+    GoogleSignInAccount? account;
+    try {
+      account = await googleSignIn.attemptLightweightAuthentication();
+    } on GoogleSignInException {
+      // Lightweight (GetGoogleIdOption) can fail on some API 34/GMS combos;
+      // fall back to explicit authenticate() button flow.
+    }
+    account ??= await googleSignIn.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw const ApiException('Google tidak memberikan ID token.');
+    }
+    return loginWithGoogleIdToken(idToken);
   }
 
-  Future<User> loginDemo() async {
+  Future<String> _resolveGoogleServerClientId() async {
+    final configuredClientId = ApiConfig.googleServerClientId.trim();
+    if (configuredClientId.isNotEmpty) return configuredClientId;
+
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.restApiUrl}/auth/google-config'),
+    );
+    _checkResponse(response);
+    final payload = jsonDecode(response.body) as Map<String, dynamic>;
+    final clientId = payload['server_client_id'];
+    if (clientId is! String || clientId.trim().isEmpty) {
+      throw const ApiException(
+        'Server tidak memberikan konfigurasi Google Sign-In yang valid.',
+      );
+    }
+    return clientId.trim();
+  }
+
+  Future<User> loginWithGoogleIdToken(String idToken) async {
     final response = await _client.post(
-      Uri.parse('${ApiConfig.restApiUrl}/auth/demo-login'),
+      Uri.parse('${ApiConfig.restApiUrl}/auth/google'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'id_token': idToken}),
     );
     return _saveAuthResponse(response);
   }
@@ -66,6 +119,21 @@ class AuthService {
     await preferences.remove(_userKey);
     accessToken = null;
     currentUser = null;
+    notifyListeners();
+    if (_googleInitialization != null) {
+      await GoogleSignIn.instance.signOut();
+    }
+  }
+
+  Future<void> invalidateSession() async {
+    if (accessToken == null && currentUser == null) return;
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_tokenKey);
+    await preferences.remove(_userKey);
+    accessToken = null;
+    currentUser = null;
+    notifyListeners();
   }
 
   Future<User> _saveAuthResponse(http.Response response) async {
@@ -78,6 +146,7 @@ class AuthService {
     await preferences.setString(_userKey, jsonEncode(user.toJson()));
     accessToken = token;
     currentUser = user;
+    notifyListeners();
     return user;
   }
 

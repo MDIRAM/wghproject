@@ -1,4 +1,3 @@
-import logging
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -14,9 +13,8 @@ from strawberry.types import Info
 from app.auth import get_optional_user
 from app.database import get_db
 from app.models import Article, Bookmark, Comment, User
-from app.vector_service import search_article_ids
 
-logger = logging.getLogger(__name__)
+PUBLIC_ARTICLE_TYPES = ("news", "review")
 
 
 @strawberry.type
@@ -43,6 +41,7 @@ class ArticleType:
     title: str
     slug: str
     type: str
+    section: str
     game_title: str
     summary: str
     content: str
@@ -112,6 +111,7 @@ def _article_type(
         title=article.title,
         slug=article.slug,
         type=article.type,
+        section=article.section,
         game_title=article.game_title,
         summary=article.summary,
         content=article.content,
@@ -143,36 +143,57 @@ class Query:
         db = info.context.db
         user = info.context.user
         query = select(Article)
-        if type is not None:
-            if type not in {"guide", "review"}:
-                raise GraphQLError("type must be 'guide' or 'review'.")
+        if type is None or type == "latest":
+            query = query.where(Article.type.in_(PUBLIC_ARTICLE_TYPES))
+        elif type == "games":
+            query = query.where(
+                Article.section == "games",
+                Article.type == "news",
+            )
+        elif type == "game_reviews":
+            query = query.where(
+                Article.section == "games",
+                Article.type == "review",
+            )
+        elif type == "movies":
+            query = query.where(
+                Article.section == "movies",
+                Article.type.in_(PUBLIC_ARTICLE_TYPES),
+            )
+        elif type in PUBLIC_ARTICLE_TYPES:
             query = query.where(Article.type == type)
+        else:
+            raise GraphQLError(
+                "type must be 'latest', 'games', 'game_reviews', 'movies', "
+                "'news', or 'review'."
+            )
 
         if search and search.strip():
             search_term = search.strip()
-            semantic_ids: list[int] = []
-            try:
-                semantic_ids = search_article_ids(search_term, limit=100)
-            except Exception:
-                logger.exception("Qdrant semantic search failed; using SQL LIKE.")
-
-            if semantic_ids:
-                semantic_articles = list(
-                    db.scalars(query.where(Article.id.in_(semantic_ids))).all()
-                )
-                by_id = {article.id: article for article in semantic_articles}
-                articles = [by_id[article_id] for article_id in semantic_ids if article_id in by_id]
-            else:
-                articles = []
+            escaped_term = (
+                search_term.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            search_pattern = f"%{escaped_term}%"
+            name_matches = list(
+                db.scalars(
+                    query.where(
+                        or_(
+                            Article.title.ilike(search_pattern, escape="\\"),
+                            Article.game_title.ilike(search_pattern, escape="\\"),
+                        )
+                    ).order_by(Article.created_at.desc())
+                ).all()
+            )
+            articles = name_matches
             if not articles:
                 articles = list(
                     db.scalars(
                         query.where(
                             or_(
-                                Article.title.ilike(f"%{search_term}%"),
-                                Article.game_title.ilike(f"%{search_term}%"),
-                                Article.summary.ilike(f"%{search_term}%"),
-                                Article.content.ilike(f"%{search_term}%"),
+                                Article.summary.ilike(search_pattern, escape="\\"),
+                                Article.content.ilike(search_pattern, escape="\\"),
                             )
                         ).order_by(Article.created_at.desc())
                     ).all()
@@ -209,7 +230,10 @@ class Query:
         articles = info.context.db.scalars(
             select(Article)
             .join(Bookmark, Bookmark.article_id == Article.id)
-            .where(Bookmark.user_id == user.id)
+            .where(
+                Bookmark.user_id == user.id,
+                Article.type.in_(PUBLIC_ARTICLE_TYPES),
+            )
             .order_by(Bookmark.created_at.desc())
         ).all()
         return [
@@ -273,6 +297,25 @@ class Mutation:
         db.commit()
         db.refresh(comment)
         return _comment_type(comment)
+
+    @strawberry.mutation
+    def delete_comment(
+        self, info: Info[GraphQLContext, None], comment_id: int
+    ) -> bool:
+        db = info.context.db
+        user = info.context.user
+        if user is None:
+            raise GraphQLError("Login diperlukan untuk menghapus komentar.")
+
+        comment = db.get(Comment, comment_id)
+        if comment is None:
+            raise GraphQLError("Komentar tidak ditemukan.")
+        if comment.user_id != user.id:
+            raise GraphQLError("Kamu hanya dapat menghapus komentar milikmu.")
+
+        db.delete(comment)
+        db.commit()
+        return True
 
 
 schema = strawberry.Schema(query=Query, mutation=Mutation)

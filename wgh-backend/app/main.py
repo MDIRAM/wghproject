@@ -1,54 +1,47 @@
 import logging
+import mimetypes
 import os
-import uuid
+import secrets
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.middleware.sessions import SessionMiddleware
 
 from app.admin import setup_admin
 from app.auth import (
+    GOOGLE_CLIENT_ID,
+    SECRET_KEY,
     create_access_token,
-    get_current_user,
-    verify_password,
+    get_optional_user,
+    hash_password,
+    verify_google_id_token,
 )
 from app.database import SessionLocal, get_db, init_database
 from app.graphql_api import graphql_router
 from app.models import Article, User
-from app.schemas import AuthResponse, LoginRequest, UploadOut, UserOut
-from app.seeder import seed_database
+from app.schemas import AuthResponse, GoogleLoginRequest, UploadOut, UserOut
+from app.uploads import (
+    MAX_UPLOAD_SIZE,
+    UPLOAD_DIR,
+    InvalidImageUpload,
+    store_cover_image,
+)
 from app.vector_service import init_vector_store, sync_article
 
 logger = logging.getLogger(__name__)
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-MAX_UPLOAD_SIZE = 10 * 1024 * 1024
-ALLOWED_IMAGE_TYPES = {
-    "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
-    "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
-    "image/webp": (
-        ".webp",
-        lambda data: len(data) >= 12
-        and data.startswith(b"RIFF")
-        and data[8:12] == b"WEBP",
-    ),
-    "image/gif": (
-        ".gif",
-        lambda data: data.startswith((b"GIF87a", b"GIF89a")),
-    ),
-}
+mimetypes.add_type("image/webp", ".webp")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_database()
-    with SessionLocal() as db:
-        seed_database(db)
     init_vector_store()
     with SessionLocal() as db:
         for article in db.scalars(select(Article)).all():
@@ -75,6 +68,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(graphql_router, prefix="/graphql")
@@ -88,6 +82,88 @@ def _auth_response(user: User) -> AuthResponse:
     )
 
 
+def _google_username(db: Session, name: str | None, email: str) -> str:
+    base = (name or email.partition("@")[0]).strip()[:80] or "WGH member"
+    candidate = base
+    suffix = 1
+    while db.scalar(select(User.id).where(User.username == candidate)) is not None:
+        suffix += 1
+        suffix_text = f"-{suffix}"
+        candidate = f"{base[: 80 - len(suffix_text)]}{suffix_text}"
+    return candidate
+
+
+def _get_or_create_google_user(db: Session, claims: dict[str, object]) -> User:
+    subject = claims.get("sub")
+    raw_email = claims.get("email")
+    if not isinstance(subject, str) or not isinstance(raw_email, str):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Profil Google tidak lengkap.",
+        )
+    email = raw_email.strip().lower()
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Profil Google tidak lengkap.",
+        )
+
+    user = db.scalar(select(User).where(User.google_sub == subject))
+    if user is None:
+        email_owner = db.scalar(select(User).where(User.email == email))
+        if email_owner is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email ini sudah terhubung ke akun lain.",
+            )
+
+        name = claims.get("name")
+        picture = claims.get("picture")
+        user = User(
+            username=_google_username(
+                db,
+                name if isinstance(name, str) else None,
+                email,
+            ),
+            email=email,
+            hashed_password=hash_password(secrets.token_urlsafe(48)),
+            avatar_url=(
+                picture
+                if isinstance(picture, str) and len(picture) <= 500
+                else None
+            ),
+            google_sub=subject,
+        )
+        db.add(user)
+    else:
+        email_owner = db.scalar(
+            select(User).where(User.email == email, User.id != user.id)
+        )
+        if email_owner is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email akun Google ini sudah digunakan akun lain.",
+            )
+        user.email = email
+        picture = claims.get("picture")
+        if isinstance(picture, str) and len(picture) <= 500:
+            user.avatar_url = picture
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        user = db.scalar(select(User).where(User.google_sub == subject))
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Akun Google sudah digunakan. Coba masuk kembali.",
+            ) from None
+
+    db.refresh(user)
+    return user
+
+
 @app.get("/", tags=["health"])
 def root() -> dict[str, str]:
     return {
@@ -99,34 +175,27 @@ def root() -> dict[str, str]:
     }
 
 
-@app.post(
-    "/api/v1/auth/login",
-    response_model=AuthResponse,
-    tags=["auth"],
-)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
-    user = db.scalar(select(User).where(User.username == payload.username))
-    if user is None or not verify_password(payload.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Username atau password salah.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return _auth_response(user)
-
-
-@app.post(
-    "/api/v1/auth/demo-login",
-    response_model=AuthResponse,
-    tags=["auth"],
-)
-def demo_login(db: Session = Depends(get_db)) -> AuthResponse:
-    user = db.scalar(select(User).where(User.username == "loki"))
-    if user is None:
+@app.get("/api/v1/auth/google-config", tags=["auth"])
+def google_auth_config() -> dict[str, str]:
+    if not GOOGLE_CLIENT_ID:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Akun demo belum tersedia. Coba lagi setelah startup selesai.",
+            detail="Google Sign-In belum dikonfigurasi di server.",
         )
+    return {"server_client_id": GOOGLE_CLIENT_ID}
+
+
+@app.post(
+    "/api/v1/auth/google",
+    response_model=AuthResponse,
+    tags=["auth"],
+)
+def google_login(
+    payload: GoogleLoginRequest,
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    claims = verify_google_id_token(payload.id_token)
+    user = _get_or_create_google_user(db, claims)
     return _auth_response(user)
 
 
@@ -137,33 +206,25 @@ def demo_login(db: Session = Depends(get_db)) -> AuthResponse:
     tags=["uploads"],
 )
 async def upload_cover(
+    request: Request,
     file: UploadFile = File(...),
-    _: User = Depends(get_current_user),
+    user: User | None = Depends(get_optional_user),
 ) -> UploadOut:
-    image = ALLOWED_IMAGE_TYPES.get(file.content_type or "")
-    if image is None:
+    if user is None and request.session.get("wgh_admin_authenticated") is not True:
         raise HTTPException(
-            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Format gambar yang didukung: JPEG, PNG, WebP, dan GIF.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in or log in as admin before uploading an image.",
         )
-
     content = await file.read(MAX_UPLOAD_SIZE + 1)
     await file.close()
-    if len(content) > MAX_UPLOAD_SIZE:
+    try:
+        url, filename = store_cover_image(content, file.content_type or "")
+    except InvalidImageUpload as error:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Ukuran gambar maksimal 10 MiB.",
-        )
-    extension, signature_check = image
-    if not content or not signature_check(content):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Isi file tidak sesuai dengan format gambar yang dipilih.",
-        )
-
-    filename = f"{uuid.uuid4().hex}{extension}"
-    (UPLOAD_DIR / filename).write_bytes(content)
-    return UploadOut(url=f"/uploads/{filename}", filename=filename)
+            status_code=error.status_code,
+            detail=error.detail,
+        ) from error
+    return UploadOut(url=url, filename=filename)
 
 
 @app.get("/health", tags=["health"])

@@ -49,3 +49,5 @@ app.*.map.json
 
 wgh-backend/.env
 wgh-backend/uploads/
+
+android/build/

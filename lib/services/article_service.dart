@@ -10,7 +10,7 @@ class ArticleService {
   final GraphQLService _graphql;
 
   static const _articleFields = '''
-    id title slug type gameTitle summary content coverImageUrl calloutTip
+    id title slug type section gameTitle summary content coverImageUrl calloutTip
     reviewScore verdict nextArticleId createdAt isBookmarked
     nextArticle { id title }
     comments { id articleId userId username userInitials avatarUrl body createdAt }
@@ -20,7 +20,7 @@ class ArticleService {
     const query = r'''
       query Articles($type: String, $search: String) {
         articles(type: $type, search: $search) {
-          id title slug type gameTitle summary content coverImageUrl calloutTip
+          id title slug type section gameTitle summary content coverImageUrl calloutTip
           reviewScore verdict nextArticleId createdAt isBookmarked
         }
       }
@@ -28,7 +28,7 @@ class ArticleService {
     final data = await _graphql.execute(
       query,
       variables: {
-        'type': type,
+        'type': type ?? 'latest',
         'search': search?.trim().isEmpty ?? true ? null : search!.trim(),
       },
     );
@@ -89,5 +89,16 @@ class ArticleService {
       variables: {'articleId': articleId, 'body': body},
     );
     return Comment.fromJson(data['addComment'] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteComment(int commentId) async {
+    await _graphql.execute(
+      r'''
+        mutation DeleteComment($commentId: Int!) {
+          deleteComment(commentId: $commentId)
+        }
+      ''',
+      variables: {'commentId': commentId},
+    );
   }
 }
