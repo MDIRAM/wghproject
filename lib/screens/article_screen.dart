@@ -271,9 +271,19 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   Future<void> _shareArticle(Article article) async {
+    final typeLabel = article.type.toUpperCase();
+    final trimmedSummary = article.summary.trim();
+    final trimmedContent = article.content.trim();
+    final summary = trimmedSummary.isNotEmpty
+        ? trimmedSummary
+        : (trimmedContent.length > 150
+            ? '${trimmedContent.substring(0, 150)}...'
+            : trimmedContent);
+    final header = '[$typeLabel] ${article.gameTitle}\n${article.title}';
     final text = [
-      article.title,
-      if (article.summary.isNotEmpty) article.summary,
+      header,
+      if (summary.isNotEmpty) summary,
+      '— Dibagikan dari WGH Entertainment',
     ].join('\n\n');
     try {
       await SharePlus.instance.share(

@@ -91,8 +91,12 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
             Expanded(
-              child: _query.isEmpty
-                  ? const _SearchLanding()
+              child: _query.length < 2
+                  ? _SearchLanding(
+                      hint: _query.isEmpty
+                          ? null
+                          : 'Ketik minimal 2 karakter untuk mencari',
+                    )
                   : ArticleFeed(
                       key: ValueKey(_query),
                       service: widget.articleService,
@@ -122,7 +126,9 @@ class _SearchScreenState extends State<SearchScreen> {
 }
 
 class _SearchLanding extends StatelessWidget {
-  const _SearchLanding();
+  const _SearchLanding({this.hint});
+
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +176,18 @@ class _SearchLanding extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
+              if (hint != null) ...[
+                const SizedBox(height: 9),
+                Text(
+                  hint!,
+                  style: TextStyle(
+                    color: AppTheme.mutedFor(context),
+                    fontSize: 13,
+                    height: 1.5,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

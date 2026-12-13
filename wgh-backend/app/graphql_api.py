@@ -176,17 +176,63 @@ class Query:
                 .replace("_", "\\_")
             )
             search_pattern = f"%{escaped_term}%"
-            name_matches = list(
+            prefix_pattern = f"{escaped_term}%"
+            word_prefix_pattern = f"% {escaped_term}%"
+            game_title_prefix_matches = list(
                 db.scalars(
                     query.where(
                         or_(
-                            Article.title.ilike(search_pattern, escape="\\"),
-                            Article.game_title.ilike(search_pattern, escape="\\"),
+                            Article.game_title.ilike(prefix_pattern, escape="\\"),
+                            Article.game_title.ilike(
+                                word_prefix_pattern, escape="\\"
+                            ),
                         )
                     ).order_by(Article.created_at.desc())
                 ).all()
             )
-            articles = name_matches
+            matched_ids = [
+                article.id for article in game_title_prefix_matches
+            ]
+
+            title_prefix_query = query.where(
+                or_(
+                    Article.title.ilike(prefix_pattern, escape="\\"),
+                    Article.title.ilike(word_prefix_pattern, escape="\\"),
+                )
+            )
+            if matched_ids:
+                title_prefix_query = title_prefix_query.where(
+                    Article.id.not_in(matched_ids)
+                )
+            title_prefix_matches = list(
+                db.scalars(
+                    title_prefix_query.order_by(Article.created_at.desc())
+                ).all()
+            )
+            matched_ids.extend(
+                article.id for article in title_prefix_matches
+            )
+
+            substring_query = query.where(
+                or_(
+                    Article.title.ilike(search_pattern, escape="\\"),
+                    Article.game_title.ilike(search_pattern, escape="\\"),
+                )
+            )
+            if matched_ids:
+                substring_query = substring_query.where(
+                    Article.id.not_in(matched_ids)
+                )
+            substring_matches = list(
+                db.scalars(
+                    substring_query.order_by(Article.created_at.desc())
+                ).all()
+            )
+            articles = (
+                game_title_prefix_matches
+                + title_prefix_matches
+                + substring_matches
+            )
             if not articles:
                 articles = list(
                     db.scalars(

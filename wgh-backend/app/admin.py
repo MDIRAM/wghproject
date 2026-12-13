@@ -80,7 +80,6 @@ class ArticleAdmin(ModelView, model=Article):
         "created_at": "Dibuat",
     }
     column_list = [
-        Article.id,
         Article.section,
         Article.type,
         Article.game_title,
@@ -153,9 +152,7 @@ class ArticleAdmin(ModelView, model=Article):
                 description="Boleh dikosongkan; slug akan dibuat dari judul.",
             ),
             "cover_image_url": HiddenField(),
-            "cover_image_upload": AdminFileField(
-                "Upload gambar sampul (JPEG, PNG, WebP, GIF; max 10 MiB)"
-            ),
+            "cover_image_upload": AdminFileField("Cover Image"),
         }
         if rules is self._form_create_rules:
             fields["type"] = SelectField(
