@@ -35,3 +35,14 @@ walkthrough lama disimpan tetapi tidak ditampilkan di feed.
 Pilih **Guest** untuk membaca tanpa akun atau **Continue with Google** untuk
 menyimpan bookmark dan berkomentar. Akun dibuat setelah backend memverifikasi
 Google ID token.
+
+## Deploy landing page ke Vercel
+
+Impor repositori GitHub `MDIRAM/wghproject` di Vercel dengan **Root Directory**
+`wgh-backend/app/landing` dan **Framework Preset** `Other`. Konfigurasi di
+`vercel.json` menyajikan HTML, CSS, JavaScript, dan gambar tanpa proses build.
+Pastikan **Production Branch** adalah `main` agar push ke branch itu memperbarui
+landing page secara otomatis.
+
+Backend FastAPI dan panel admin dijalankan di VPS. Saat APK release siap,
+tautkan tombol unduh di landing page ke URL HTTPS file APK.

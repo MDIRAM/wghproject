@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WGH Entertainment — Berita dan ulasan game &amp; film</title>
+  <meta name="description" content="Temukan berita dan ulasan game serta film di WGH Entertainment. Baca tanpa akun, simpan artikel favorit, dan ikut berdiskusi di Android.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preload" href="/landing/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/landing/langit.webp" as="image">
+  <link rel="stylesheet" href="/landing/style.css">
+  <script src="/landing/page.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="#beranda" aria-label="WGH Entertainment, beranda">WGH</a>
+      <nav aria-label="Navigasi utama" id="menu">
+        <a href="#beranda" aria-current="location">Beranda</a>
+        <a href="#fitur">Fitur</a>
+        <a href="#tampilan">Tampilan</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="button download" href="#unduh">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        Info unduhan
+      </a>
+      <button type="button" class="menu-toggle" aria-label="Menu navigasi" aria-expanded="false" aria-controls="menu">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <section class="hero" id="beranda" aria-labelledby="judul">
+      <div class="wrap hero-grid">
+        <div class="intro">
+          <p class="kicker">WGH Entertainment</p>
+          <h1 id="judul">Dunia game &amp; film<br><span>di genggamanmu.</span></h1>
+          <p class="lead">Ikuti berita terbaru, baca ulasan, dan diskusikan game serta film favoritmu dalam satu aplikasi.</p>
+          <div class="actions">
+            <a class="button preview-link" href="#tampilan">
+              Lihat tampilan
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+            </a>
+            <a class="android" href="#unduh">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m5 4 3 5m11-5-3 5" stroke-width="1.6"/>
+                <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0H1Zm6-3a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/>
+              </svg>
+              Segera di Android
+            </a>
+          </div>
+        </div>
+        <div class="art">
+          <button class="phone" type="button" aria-label="Perbesar tampilan Today">
+            <img src="/landing/today.webp" width="864" height="1767" alt="Beranda Today dengan berita Your Name dan ulasan The Godfather" fetchpriority="high">
+          </button>
+          <img class="prop controller" src="/landing/controller.webp" alt="">
+          <img class="prop clapper" src="/landing/clapper.webp" alt="">
+        </div>
+      </div>
+    </section>
+    <section class="wrap section" id="fitur" aria-labelledby="judul-fitur">
+      <p class="kicker">Fitur</p>
+      <h2 id="judul-fitur">Dari berita sampai diskusi</h2>
+      <div class="features">
+        <article>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h5"/></svg>
+          <h3>Berita dan ulasan</h3>
+          <p>Cek artikel terbaru di Today. Pilih Games atau Movies untuk membaca berita dan ulasan lengkap dengan skor.</p>
+        </article>
+        <article>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5Z"/></svg>
+          <h3>Simpan untuk nanti</h3>
+          <p>Cari judul game atau film, lalu tandai artikel yang menarik. Buka lagi kapan saja dari profilmu.</p>
+        </article>
+        <article>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-9 9 10 10 0 0 1-4-.8L3 21l1.6-5A9 9 0 1 1 21 11ZM8 10h8m-8 4h5"/></svg>
+          <h3>Ruang diskusi</h3>
+          <p>Baca pendapat pembaca lain, balas komentar, dan bagikan ulasan favoritmu ke teman.</p>
+        </article>
+      </div>
+    </section>
+    <section class="gallery section" id="tampilan" aria-labelledby="judul-tampilan">
+      <div class="wrap">
+        <p class="kicker">Tampilan aplikasi</p>
+        <h2 id="judul-tampilan">Intip isi WGH</h2>
+        <div class="screens">
+          <button type="button" aria-label="Perbesar tampilan Games">
+            <img loading="lazy" src="/landing/games.webp" width="864" height="1767" alt="Tab Games dengan berita Silver Palace dan ulasan Sekiro">
+            <span>Games</span>
+          </button>
+          <button type="button" aria-label="Perbesar detail ulasan">
+            <img loading="lazy" src="/landing/review.webp" width="864" height="1767" alt="Halaman ulasan Sekiro, lengkap dengan tombol simpan dan bagikan">
+            <span>Detail ulasan</span>
+          </button>
+          <button type="button" aria-label="Perbesar tampilan Movies">
+            <img loading="lazy" src="/landing/movies.webp" width="864" height="1767" alt="Tab Movies dengan berita dan ulasan film">
+            <span>Movies</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section id="faq" class="wrap section faq" aria-labelledby="judul-faq">
+      <div>
+        <p class="kicker">FAQ</p>
+        <h2 id="judul-faq">Pertanyaan umum</h2>
+      </div>
+      <div class="questions">
+        <details>
+          <summary>Apakah harus punya akun untuk membaca artikel?</summary>
+          <p>Kamu bisa membaca, mencari, dan membagikan artikel sebagai tamu. Pilih “Stay Logged Out” saat pertama kali membuka WGH.</p>
+        </details>
+        <details>
+          <summary>Bagaimana cara menyimpan artikel dan berkomentar?</summary>
+          <p>Masuk dengan akun Google lewat menu Profile. Di halaman artikel, ketuk ikon penanda untuk menyimpan atau buka kolom komentar untuk ikut berdiskusi.</p>
+        </details>
+        <details>
+          <summary>Apakah WGH perlu koneksi internet?</summary>
+          <p>Ya. WGH mengambil artikel, gambar, dan komentar dari server saat kamu membuka aplikasi.</p>
+        </details>
+        <details>
+          <summary>Di mana aku bisa mengunduh WGH?</summary>
+          <p>Setelah versi Android dirilis, tautan unduh APK akan muncul di <a href="#unduh">bagian unduhan</a> halaman ini.</p>
+        </details>
+      </div>
+    </section>
+    <section id="unduh" class="section" aria-labelledby="judul-unduh">
+      <p class="kicker">WGH untuk Android</p>
+      <h2 id="judul-unduh">Segera tersedia</h2>
+      <p>Begitu WGH rilis, kamu bisa mengunduh APK langsung dari halaman ini.</p>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>© 2026 WGH Entertainment</span>
+    <a href="#beranda">Kembali ke atas ↑</a>
+  </footer>
+  <dialog aria-label="Pratinjau aplikasi">
+    <form method="dialog">
+      <button aria-label="Tutup pratinjau" autofocus>×</button>
+    </form>
+    <img alt="">
+  </dialog>
+</body>
+</html>

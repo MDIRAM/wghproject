@@ -3,10 +3,12 @@ import mimetypes
 import os
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -70,6 +72,8 @@ app.add_middleware(
 )
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 
+LANDING_DIR = Path(__file__).resolve().parent / "landing"
+app.mount("/landing", StaticFiles(directory=LANDING_DIR), name="landing")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(graphql_router, prefix="/graphql")
 setup_admin(app)
@@ -164,15 +168,20 @@ def _get_or_create_google_user(db: Session, claims: dict[str, object]) -> User:
     return user
 
 
-@app.get("/", tags=["health"])
-def root() -> dict[str, str]:
-    return {
+@app.get("/", tags=["health"], response_model=None)
+def root(request: Request) -> FileResponse | JSONResponse:
+    headers = {"Vary": "Accept"}
+    if "text/html" in request.headers.get("accept", ""):
+        return FileResponse(LANDING_DIR / "index.html", headers=headers)
+
+    info = {
         "name": "WGH Entertainment API",
         "status": "ok",
         "graphql": "/graphql",
         "admin": "/admin",
         "health": "/health",
     }
+    return JSONResponse(info, headers=headers)
 
 
 @app.get("/api/v1/auth/google-config", tags=["auth"])
