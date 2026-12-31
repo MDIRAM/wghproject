@@ -72,8 +72,10 @@ app.add_middleware(
 )
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 
-LANDING_DIR = Path(__file__).resolve().parent / "landing"
-app.mount("/landing", StaticFiles(directory=LANDING_DIR), name="landing")
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+LANDING_PAGE = FRONTEND_DIR / "index.html"
+if LANDING_PAGE.is_file():
+    app.mount("/landing", StaticFiles(directory=FRONTEND_DIR / "landing"), name="landing")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(graphql_router, prefix="/graphql")
 setup_admin(app)
@@ -171,8 +173,8 @@ def _get_or_create_google_user(db: Session, claims: dict[str, object]) -> User:
 @app.get("/", tags=["health"], response_model=None)
 def root(request: Request) -> FileResponse | JSONResponse:
     headers = {"Vary": "Accept"}
-    if "text/html" in request.headers.get("accept", ""):
-        return FileResponse(LANDING_DIR / "index.html", headers=headers)
+    if LANDING_PAGE.is_file() and "text/html" in request.headers.get("accept", ""):
+        return FileResponse(LANDING_PAGE, headers=headers)
 
     info = {
         "name": "WGH Entertainment API",

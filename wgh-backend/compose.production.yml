@@ -1,0 +1,78 @@
+name: wgh-production
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: db_wgh
+      MARIADB_USER: wgh_user
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks: [data]
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks: [data]
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://wgh_user:${DB_PASSWORD:?Set DB_PASSWORD}@mariadb:3306/db_wgh
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
+      QDRANT_URL: http://qdrant:6333
+      FASTEMBED_CACHE_PATH: /tmp/fastembed_cache
+      CORS_ORIGINS: https://${WGH_HOST:?Set WGH_HOST}
+    depends_on: [mariadb, qdrant]
+    ports:
+      - "127.0.0.1:18000:8000"
+    volumes:
+      - ./uploads:/app/uploads
+      - fastembed_cache:/tmp/fastembed_cache
+    networks: [data, web]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 180s
+
+  frontend:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./public.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./wgh-api.conf:/etc/nginx/wgh-api.conf:ro
+    networks: [web, tunnel]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    depends_on: [frontend]
+    secrets: [tunnel_token]
+    networks: [tunnel]
+
+secrets:
+  tunnel_token:
+    file: ./tunnel.token
+
+networks:
+  data:
+    internal: true
+  web:
+  tunnel:
+
+volumes:
+  mariadb_data:
+  qdrant_data:
+  fastembed_cache:

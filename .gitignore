@@ -48,6 +48,8 @@ app.*.map.json
 .widget_preview/
 
 wgh-backend/.env
+wgh-backend/.env.production
+wgh-backend/tunnel.token
 wgh-backend/uploads/
 
 android/build/

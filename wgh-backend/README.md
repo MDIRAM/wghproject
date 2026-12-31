@@ -1,7 +1,27 @@
-# WGH Entertainment Backend
+# WGH Entertainment — web dan API
 
-Backend editorial game berbasis FastAPI, Strawberry GraphQL, MariaDB,
-SQLAlchemy, dan Qdrant.
+## Struktur
+
+- `frontend/` berisi landing page statis. `index.html` memakai CSS, JavaScript,
+  font, dan gambar dari `landing/`.
+- `backend/` berisi Dockerfile, dependensi Python, kode FastAPI di `app/`,
+  template SQLAdmin di `app/templates/`, dan pengujian di `tests/`.
+- `uploads/` menyimpan cover artikel. Salin dan cadangkan folder ini bersama
+  data MariaDB saat pindah server.
+- `docker-compose.yml` menjalankan API, MariaDB, dan Qdrant. Simpan pengaturan
+  lokal di `.env` di samping file Compose.
+
+## Pilihan deployment
+
+Untuk satu VPS, jalankan Docker Compose dari folder `wgh-backend/` sesuai
+langkah di bawah. FastAPI menyajikan landing page di `http://localhost:8000/`
+dari folder frontend yang dipasang dalam mode baca saja.
+
+Untuk hosting terpisah, gunakan isi `frontend/` sebagai root situs statis.
+Uji dari folder itu dengan `python -m http.server 8080 --bind 127.0.0.1`.
+Image API bisa dibangun dari `backend/` secara mandiri. Tanpa frontend,
+route `/` mengembalikan informasi API dalam JSON. Tetap sediakan variabel
+lingkungan, MariaDB, Qdrant, dan volume `/app/uploads` untuk API.
 
 ## Menjalankan
 
