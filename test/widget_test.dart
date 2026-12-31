@@ -521,6 +521,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Replies expand under their parent and can be collapsed', (
+    tester,
+  ) async {
+    final article = _article();
+    final comments = article['comments'] as List;
+    comments.add({
+      ...comments.first as Map<String, dynamic>,
+      'id': 2,
+      'parentId': 1,
+      'body': 'Setuju',
+    });
+    final client = MockClient(
+      (request) async => _json(_graphql({'article': article})),
+    );
+    final auth = await _auth(client);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CommentsScreen(
+          articleId: 1,
+          articleService: ArticleService(
+            auth,
+            graphqlService: GraphQLService(auth, client: client),
+          ),
+          authService: auth,
+          onRequireLogin: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Setuju'), findsNothing);
+    await tester.ensureVisible(find.text('Lihat 1 balasan'));
+    await tester.tap(find.text('Lihat 1 balasan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Setuju'), findsOneWidget);
+    await tester.tap(find.text('Sembunyikan balasan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Setuju'), findsNothing);
+  });
+
   testWidgets('A user can delete their own comment from the conversation', (
     tester,
   ) async {

@@ -13,7 +13,7 @@ class ArticleService {
     id title slug type section gameTitle summary content coverImageUrl calloutTip
     reviewScore verdict nextArticleId createdAt isBookmarked
     nextArticle { id title }
-    comments { id articleId userId username userInitials avatarUrl body createdAt }
+    comments { id parentId articleId userId username userInitials avatarUrl body createdAt }
   ''';
 
   Future<List<Article>> getArticles({String? type, String? search}) async {
@@ -77,16 +77,20 @@ class ArticleService {
   Future<List<Comment>> getComments(int articleId) async =>
       (await getArticleDetail(articleId)).comments;
 
-  Future<Comment> postComment(int articleId, String body) async {
+  Future<Comment> postComment(
+    int articleId,
+    String body, {
+    int? parentId,
+  }) async {
     final data = await _graphql.execute(
       r'''
-        mutation AddComment($articleId: Int!, $body: String!) {
-          addComment(articleId: $articleId, body: $body) {
-            id articleId userId username userInitials avatarUrl body createdAt
+        mutation AddComment($articleId: Int!, $body: String!, $parentId: Int) {
+          addComment(articleId: $articleId, body: $body, parentId: $parentId) {
+            id parentId articleId userId username userInitials avatarUrl body createdAt
           }
         }
       ''',
-      variables: {'articleId': articleId, 'body': body},
+      variables: {'articleId': articleId, 'body': body, 'parentId': parentId},
     );
     return Comment.fromJson(data['addComment'] as Map<String, dynamic>);
   }

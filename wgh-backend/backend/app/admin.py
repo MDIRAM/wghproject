@@ -288,18 +288,24 @@ class UserAdmin(ModelView, model=User):
 
 
 class CommentAdmin(ModelView, model=Comment):
+    list_template = "comment_list.html"
+    details_template = "comment_details.html"
     name = "Comment"
     name_plural = "Comments"
     can_create = False
     can_edit = False
     can_delete = True
     column_labels = {
+        "id": "ID",
+        "parent_id": "Balasan untuk ID",
         "created_at": "Dikirim",
         "user": "Member",
         "article": "Artikel",
         "body": "Isi komentar",
     }
     column_list = [
+        Comment.id,
+        Comment.parent_id,
         Comment.created_at,
         Comment.user,
         Comment.article,

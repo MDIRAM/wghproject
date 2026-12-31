@@ -76,6 +76,17 @@ FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 LANDING_PAGE = FRONTEND_DIR / "index.html"
 if LANDING_PAGE.is_file():
     app.mount("/landing", StaticFiles(directory=FRONTEND_DIR / "landing"), name="landing")
+
+    @app.get("/download", include_in_schema=False)
+    def download_apk() -> FileResponse:
+        apk = FRONTEND_DIR / "WGH-Entertainment.apk"
+        if not apk.is_file():
+            raise HTTPException(status_code=404, detail="APK belum tersedia.")
+        return FileResponse(
+            apk, filename=apk.name, media_type="application/vnd.android.package-archive",
+            headers={"Cache-Control": "no-cache"},
+        )
+
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(graphql_router, prefix="/graphql")
 setup_admin(app)

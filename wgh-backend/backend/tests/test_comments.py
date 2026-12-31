@@ -58,6 +58,30 @@ class CommentDeletionTests(unittest.TestCase):
             context_value=GraphQLContext(db=self.db, user=user),
         )
 
+    def _reply(self, target_id):
+        return schema.execute_sync(
+            """
+            mutation Reply($article: Int!, $parent: Int!) {
+              addComment(articleId: $article, parentId: $parent, body: "Setuju") {
+                id parentId body
+              }
+            }
+            """,
+            variable_values={"article": self.comment.article_id, "parent": target_id},
+            context_value=GraphQLContext(db=self.db, user=self.other_user),
+        )
+
+    def test_nested_reply_stays_in_original_thread(self):
+        first = self._reply(self.comment.id).data["addComment"]
+        self.assertEqual(first["parentId"], self.comment.id)
+        nested = self._reply(first["id"]).data["addComment"]
+        self.assertEqual(nested["parentId"], self.comment.id)
+        self.assertEqual(nested["body"], "@other-user Setuju")
+
+    def test_missing_parent_does_not_create_a_top_level_comment(self):
+        self.assertTrue(self._reply(999).errors)
+        self.assertEqual(self.db.query(Comment).count(), 1)
+
     def test_owner_can_delete_their_comment(self) -> None:
         result = self._delete(self.owner)
 

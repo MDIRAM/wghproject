@@ -104,6 +104,16 @@ def _migrate_legacy_schema() -> None:
                         "ALTER TABLE users ADD CONSTRAINT uq_users_username UNIQUE (username)"
                     )
 
+        if "comments" in tables:
+            columns = {column["name"] for column in inspector.get_columns("comments")}
+            if "parent_id" not in columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE comments ADD COLUMN parent_id INT NULL, "
+                    "ADD INDEX ix_comments_parent_id (parent_id), "
+                    "ADD CONSTRAINT fk_comments_parent FOREIGN KEY (parent_id) "
+                    "REFERENCES comments(id) ON DELETE SET NULL"
+                )
+
         if "articles" in tables:
             columns = {
                 column["name"] for column in inspector.get_columns("articles")

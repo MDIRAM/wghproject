@@ -26,6 +26,7 @@ class NextArticleType:
 @strawberry.type
 class CommentType:
     id: int
+    parent_id: int | None
     article_id: int
     user_id: int
     username: str
@@ -68,6 +69,7 @@ def _comment_type(comment: Comment) -> CommentType:
     ).upper()
     return CommentType(
         id=comment.id,
+        parent_id=comment.parent_id,
         article_id=comment.article_id,
         user_id=comment.user_id,
         username=comment.user.username,
@@ -101,7 +103,7 @@ def _article_type(
         db.scalars(
             select(Comment)
             .where(Comment.article_id == article.id)
-            .order_by(Comment.created_at.asc())
+            .order_by(Comment.created_at.asc(), Comment.id.asc())
         ).all()
         if include_comments
         else []
@@ -322,7 +324,11 @@ class Mutation:
 
     @strawberry.mutation
     def add_comment(
-        self, info: Info[GraphQLContext, None], article_id: int, body: str
+        self,
+        info: Info[GraphQLContext, None],
+        article_id: int,
+        body: str,
+        parent_id: int | None = None,
     ) -> CommentType:
         db = info.context.db
         user = info.context.user
@@ -334,13 +340,27 @@ class Mutation:
         if not clean_body or len(clean_body) > 5000:
             raise GraphQLError("Komentar harus berisi 1 sampai 5000 karakter.")
 
+        if parent_id is not None:
+            target = db.get(Comment, parent_id, with_for_update=True)
+            if target is None or target.article_id != article_id:
+                raise GraphQLError("Komentar yang dibalas tidak ditemukan.")
+            # Replies to replies stay under the same top-level comment.
+            if target.parent_id is not None:
+                parent_id = target.parent_id
+                clean_body = f"@{target.user.username} {clean_body}"
+
         comment = Comment(
+            parent_id=parent_id,
             article_id=article_id,
             user_id=user.id,
             body=clean_body,
         )
         db.add(comment)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise GraphQLError("Komentar gagal dikirim. Muat ulang percakapan.") from None
         db.refresh(comment)
         return _comment_type(comment)
 

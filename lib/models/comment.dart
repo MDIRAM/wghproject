@@ -8,9 +8,11 @@ class Comment {
     required this.body,
     required this.createdAt,
     this.avatarUrl,
+    this.parentId,
   });
 
   final int id;
+  final int? parentId;
   final int articleId;
   final int userId;
   final String username;
@@ -23,6 +25,7 @@ class Comment {
 
   factory Comment.fromJson(Map<String, dynamic> json) => Comment(
     id: json['id'] as int,
+    parentId: json['parentId'] as int?,
     articleId: json['articleId'] as int,
     userId: json['userId'] as int,
     username: json['username'] as String,

@@ -1,0 +1,36 @@
+<script>
+// Keep deletion on the current admin origin, including SSH-forwarded ports.
+const commentList = new URL("{{ url_for('admin:list', identity=model_view.identity) }}").pathname;
+const deletePath = new URL("{{ url_for('admin:delete', identity=model_view.identity) }}").pathname;
+let deleting = false;
+document.addEventListener("click", async event => {
+  const action = event.target.closest('[data-bs-target="#modal-delete"]');
+  if (!action) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (deleting) return;
+  const ids = action.dataset.pk ? [action.dataset.pk] :
+    Array.from(document.querySelectorAll(".select-box:checked"),
+      box => box.closest("td").querySelector('input[type="hidden"]').value);
+  if (!ids.length) return alert("Pilih komentar terlebih dahulu.");
+  if (!confirm("Hapus " + ids.length + " komentar? Balasan yang tidak dipilih tetap ada.")) return;
+  deleting = true;
+  try {
+    const query = new URLSearchParams({pks: ids.join(",")});
+    const response = await fetch(deletePath + "?" + query, {method: "DELETE"});
+    if (response.redirected || response.status === 403) {
+      alert("Sesi admin berakhir. Silakan masuk kembali.");
+    } else if (!response.ok && response.status !== 404) {
+      alert("Gagal menghapus komentar (HTTP " + response.status + "). Muat ulang daftar dan coba lagi.");
+      return;
+    } else if (response.status === 404) {
+      alert("Komentar tidak ditemukan. Daftar akan dimuat ulang.");
+    }
+    location.assign(commentList + location.search);
+  } catch {
+    alert("Koneksi terputus. Muat ulang daftar untuk memeriksa hasilnya.");
+  } finally {
+    deleting = false;
+  }
+}, true);
+</script>

@@ -26,7 +26,9 @@ class CommentsScreen extends StatefulWidget {
 
 class _CommentsScreenState extends State<CommentsScreen> {
   late Future<Article> _article;
-  late Future<List<Comment>> _comments;
+  final _expanded = <int>{};
+  final _composerKey = GlobalKey();
+  Comment? _replyTarget;
   final _controller = TextEditingController();
   final _commentFocusNode = FocusNode();
   bool _sending = false;
@@ -47,7 +49,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
   void _reload() {
     _article = widget.articleService.getArticleDetail(widget.articleId);
-    _comments = widget.articleService.getComments(widget.articleId);
   }
 
   @override
@@ -98,106 +99,121 @@ class _CommentsScreenState extends State<CommentsScreen> {
     ),
   );
 
-  Widget _buildConversation(Article article) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 30),
-    children: [
-      Text(
-        '${article.gameTitle} · ${article.type.toUpperCase()}',
-        style: TextStyle(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? AppTheme.darkBlue
-              : AppTheme.blue,
-          fontSize: 11,
-          letterSpacing: 0.7,
-          fontWeight: FontWeight.w800,
+  Widget _buildConversation(Article article) {
+    final comments = article.comments;
+    final replies = <int, List<Comment>>{};
+    for (final comment in comments) {
+      final parent = comment.parentId;
+      if (parent != null) (replies[parent] ??= []).add(comment);
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 30),
+      children: [
+        Text(
+          '${article.gameTitle} · ${article.type.toUpperCase()}',
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppTheme.darkBlue
+                : AppTheme.blue,
+            fontSize: 11,
+            letterSpacing: 0.7,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-      ),
-      const SizedBox(height: 10),
-      Text(
-        article.title,
-        style: TextStyle(
-          color: AppTheme.inkFor(context),
-          fontSize: 23,
-          height: 1.2,
-          fontWeight: FontWeight.w800,
+        const SizedBox(height: 10),
+        Text(
+          article.title,
+          style: TextStyle(
+            color: AppTheme.inkFor(context),
+            fontSize: 23,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-      ),
-      const SizedBox(height: 22),
-      _buildComposer(),
-      const SizedBox(height: 26),
-      FutureBuilder<List<Comment>>(
-        future: _comments,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Text(
-              'Komentar tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
-              style: TextStyle(color: AppTheme.mutedFor(context)),
-            );
-          }
-
-          final comments = snapshot.data!;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'Percakapan',
-                    style: TextStyle(
-                      color: AppTheme.inkFor(context),
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.raisedFor(context),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppTheme.borderFor(context)),
-                    ),
-                    child: Text(
-                      '${comments.length} komentar',
-                      style: TextStyle(
-                        color: AppTheme.mutedFor(context),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+        const SizedBox(height: 22),
+        _buildComposer(),
+        const SizedBox(height: 26),
+        Row(
+          children: [
+            Text(
+              'Percakapan',
+              style: TextStyle(
+                color: AppTheme.inkFor(context),
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.raisedFor(context),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppTheme.borderFor(context)),
+              ),
+              child: Text(
+                '${comments.length} komentar',
+                style: TextStyle(
+                  color: AppTheme.mutedFor(context),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (comments.isEmpty)
+          _buildEmptyState()
+        else
+          for (final root in comments.where(
+            (comment) => comment.parentId == null,
+          )) ...[
+            _tile(root),
+            if (replies[root.id] case final children?)
+              Padding(
+                padding: const EdgeInsets.only(left: 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        if (!_expanded.remove(root.id)) _expanded.add(root.id);
+                      }),
+                      icon: Icon(
+                        _expanded.contains(root.id)
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                      ),
+                      label: Text(
+                        _expanded.contains(root.id)
+                            ? 'Sembunyikan balasan'
+                            : 'Lihat ${children.length} balasan',
                       ),
                     ),
-                  ),
-                ],
+                    if (_expanded.contains(root.id))
+                      for (final child in children) _tile(child),
+                  ],
+                ),
               ),
-              const SizedBox(height: 14),
-              if (comments.isEmpty)
-                _buildEmptyState()
-              else
-                for (final comment in comments)
-                  _CommentTile(
-                    key: ValueKey('comment-${comment.id}'),
-                    comment: comment,
-                    isMine:
-                        comment.userId == widget.authService.currentUser?.id,
-                    isDeleting: _deletingCommentId == comment.id,
-                    onReply: () => _replyTo(comment),
-                    onDelete: () => _deleteComment(comment),
-                  ),
-            ],
-          );
-        },
-      ),
-    ],
+          ],
+      ],
+    );
+  }
+
+  Widget _tile(Comment comment) => _CommentTile(
+    key: ValueKey('comment-${comment.id}'),
+    comment: comment,
+    isMine: comment.userId == widget.authService.currentUser?.id,
+    isDeleting: _deletingCommentId == comment.id,
+    onReply: () => _replyTo(comment),
+    onDelete: () => _deleteComment(comment),
   );
 
   Widget _buildComposer() {
     final user = widget.authService.currentUser;
     return Container(
+      key: _composerKey,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.raisedFor(context),
@@ -256,7 +272,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
                             ),
                           ),
                           Text(
-                            'Bagikan pendapatmu',
+                            _replyTarget == null
+                                ? 'Bagikan pendapatmu'
+                                : 'Membalas @${_replyTarget!.username}',
                             style: TextStyle(
                               color: AppTheme.mutedFor(context),
                               fontSize: 12,
@@ -265,10 +283,19 @@ class _CommentsScreenState extends State<CommentsScreen> {
                         ],
                       ),
                     ),
+                    if (_replyTarget != null)
+                      IconButton(
+                        tooltip: 'Batal membalas',
+                        icon: const Icon(Icons.close),
+                        onPressed: _sending
+                            ? null
+                            : () => setState(() => _replyTarget = null),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 TextField(
+                  readOnly: _sending,
                   key: const Key('commentField'),
                   controller: _controller,
                   focusNode: _commentFocusNode,
@@ -283,7 +310,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     maxLength,
                   }) => null,
                   decoration: InputDecoration(
-                    hintText: 'Apa pendapatmu tentang artikel ini?',
+                    hintText: _replyTarget == null
+                        ? 'Apa pendapatmu tentang artikel ini?'
+                        : 'Tulis balasan...',
                     filled: true,
                     fillColor: Theme.of(context).scaffoldBackgroundColor,
                     contentPadding: const EdgeInsets.all(13),
@@ -321,7 +350,13 @@ class _CommentsScreenState extends State<CommentsScreen> {
                         _sending ? Icons.hourglass_top : Icons.send_rounded,
                         size: 17,
                       ),
-                      label: Text(_sending ? 'Mengirim...' : 'Kirim komentar'),
+                      label: Text(
+                        _sending
+                            ? 'Mengirim...'
+                            : _replyTarget == null
+                            ? 'Kirim komentar'
+                            : 'Kirim balasan',
+                      ),
                     ),
                   ],
                 ),
@@ -364,15 +399,20 @@ class _CommentsScreenState extends State<CommentsScreen> {
     if (body.isEmpty) return;
     setState(() => _sending = true);
     try {
-      await widget.articleService.postComment(widget.articleId, body);
+      final target = _replyTarget;
+      final posted = await widget.articleService.postComment(
+        widget.articleId,
+        body,
+        parentId: target?.id,
+      );
+      if (!mounted) return;
       _controller.clear();
-      if (mounted) {
-        setState(() {
-          _comments = widget.articleService.getComments(widget.articleId);
-          _article = widget.articleService.getArticleDetail(widget.articleId);
-        });
-        FocusScope.of(context).unfocus();
-      }
+      setState(() {
+        if (posted.parentId != null) _expanded.add(posted.parentId!);
+        _replyTarget = null;
+        _reload();
+      });
+      _commentFocusNode.unfocus();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -383,13 +423,18 @@ class _CommentsScreenState extends State<CommentsScreen> {
     }
   }
 
-  void _replyTo(Comment comment) {
-    final reply = '@${comment.username} ';
-    _controller.value = TextEditingValue(
-      text: reply,
-      selection: TextSelection.collapsed(offset: reply.length),
-    );
-    _commentFocusNode.requestFocus();
+  Future<void> _replyTo(Comment comment) async {
+    if (_sending) return;
+    if (widget.authService.currentUser == null) {
+      await widget.onRequireLogin();
+      if (!mounted || widget.authService.currentUser == null) return;
+    }
+    setState(() => _replyTarget = comment);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _commentFocusNode.requestFocus();
+      Scrollable.ensureVisible(_composerKey.currentContext!);
+    });
   }
 
   Future<void> _deleteComment(Comment comment) async {
@@ -419,8 +464,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
       await widget.articleService.deleteComment(comment.id);
       if (!mounted) return;
       setState(() {
-        _comments = widget.articleService.getComments(widget.articleId);
-        _article = widget.articleService.getArticleDetail(widget.articleId);
+        if (_replyTarget?.id == comment.id) _replyTarget = null;
+        _reload();
       });
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Komentar dihapus.')));
