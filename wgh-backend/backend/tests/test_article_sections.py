@@ -63,14 +63,14 @@ class ArticleSectionFilterTests(unittest.TestCase):
             context_value=GraphQLContext(db=self.db, user=None),
         )
         self.assertIsNone(result.errors)
-        return sorted(article["id"] for article in result.data["articles"])
+        return [article["id"] for article in result.data["articles"]]
 
     def test_games_and_game_reviews_are_separate(self) -> None:
         self.assertEqual(self._query_ids("games"), [1])
         self.assertEqual(self._query_ids("game_reviews"), [2])
 
     def test_movies_contains_movie_news_and_reviews_only(self) -> None:
-        self.assertEqual(self._query_ids("movies"), [3, 4])
+        self.assertCountEqual(self._query_ids("movies"), [3, 4])
 
     def test_search_prefers_text_matches_and_includes_movies(self) -> None:
         self.db.add_all(
@@ -121,29 +121,48 @@ class ArticleSectionFilterTests(unittest.TestCase):
             return_value=[8],
             create=True,
         ):
-            self.assertEqual(self._query_ids("latest", "sil"), [6, 7])
+            self.assertCountEqual(self._query_ids("latest", "sil"), [6, 7])
             self.assertEqual(self._query_ids("latest", "silver palace"), [6])
             self.assertEqual(self._query_ids("latest", "godfa"), [9])
             self.assertEqual(self._query_ids("latest", "open world"), [])
 
-    def test_short_search_only_matches_titles_and_game_or_movie_names(self) -> None:
+    def test_short_search_requires_a_word_prefix_in_the_game_or_movie_name(self) -> None:
         self.db.add_all([
             self._article(
                 6, "movies", "review",
-                title="Tenki no Ko (Weathering With You)",
+                game_title="Tenki no Ko (Weathering With You)",
+                title="Review Tenki no Ko: Kisah Cinta dan Hujan",
                 summary="Film dalam kategori drama",
             ),
             self._article(
                 7, "games", "news",
                 game_title="Stranger Than Heaven",
+                title="Stranger Than Heaven: Game Baru yang Siap Bikin Kita Lupa Waktu",
                 content="Sosok anggota baru",
             ),
         ])
         self.db.commit()
 
-        self.assertEqual(self._query_ids("latest", "go"), [])
+        for term in ("go", "ki", "ji", "zi", "bi", "re", "%_", ".*"):
+            with self.subTest(term=term):
+                self.assertEqual(self._query_ids("latest", term), [])
+        self.assertEqual(self._query_ids("latest", " TE "), [6])
+        self.assertEqual(self._query_ids("latest", "we"), [6])
+        self.assertEqual(self._query_ids("latest", "he"), [7])
+        self.assertEqual(self._query_ids("latest", "kisah"), [6])
+        self.assertEqual(self._query_ids("latest", "bikin"), [7])
+        self.assertEqual(self._query_ids("latest", "review"), [6])
         self.assertEqual(self._query_ids("latest", "ten"), [6])
         self.assertEqual(self._query_ids("latest", "str"), [7])
+
+    def test_name_matches_rank_before_headlines(self) -> None:
+        self.db.add_all([
+            self._article(6, "games", "review", game_title="Elden Ring"),
+            self._article(7, "movies", "news", title="Elden Ring Adaptation"),
+        ])
+        self.db.commit()
+        self.assertEqual(self._query_ids("latest", "elden"), [6, 7])
+        self.assertEqual(self._query_ids("movies", "elden"), [7])
 
 
 if __name__ == "__main__":
