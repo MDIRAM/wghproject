@@ -235,17 +235,6 @@ class Query:
                 + title_prefix_matches
                 + substring_matches
             )
-            if not articles:
-                articles = list(
-                    db.scalars(
-                        query.where(
-                            or_(
-                                Article.summary.ilike(search_pattern, escape="\\"),
-                                Article.content.ilike(search_pattern, escape="\\"),
-                            )
-                        ).order_by(Article.created_at.desc())
-                    ).all()
-                )
         else:
             articles = list(
                 db.scalars(query.order_by(Article.created_at.desc())).all()

@@ -124,7 +124,26 @@ class ArticleSectionFilterTests(unittest.TestCase):
             self.assertEqual(self._query_ids("latest", "sil"), [6, 7])
             self.assertEqual(self._query_ids("latest", "silver palace"), [6])
             self.assertEqual(self._query_ids("latest", "godfa"), [9])
-            self.assertEqual(self._query_ids("latest", "open world"), [10])
+            self.assertEqual(self._query_ids("latest", "open world"), [])
+
+    def test_short_search_only_matches_titles_and_game_or_movie_names(self) -> None:
+        self.db.add_all([
+            self._article(
+                6, "movies", "review",
+                title="Tenki no Ko (Weathering With You)",
+                summary="Film dalam kategori drama",
+            ),
+            self._article(
+                7, "games", "news",
+                game_title="Stranger Than Heaven",
+                content="Sosok anggota baru",
+            ),
+        ])
+        self.db.commit()
+
+        self.assertEqual(self._query_ids("latest", "go"), [])
+        self.assertEqual(self._query_ids("latest", "ten"), [6])
+        self.assertEqual(self._query_ids("latest", "str"), [7])
 
 
 if __name__ == "__main__":
