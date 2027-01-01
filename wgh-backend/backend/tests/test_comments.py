@@ -58,18 +58,24 @@ class CommentDeletionTests(unittest.TestCase):
             context_value=GraphQLContext(db=self.db, user=user),
         )
 
-    def _reply(self, target_id):
+    def _reply(self, target_id, body="Setuju"):
         return schema.execute_sync(
             """
-            mutation Reply($article: Int!, $parent: Int!) {
-              addComment(articleId: $article, parentId: $parent, body: "Setuju") {
+            mutation Reply($article: Int!, $parent: Int, $body: String!) {
+              addComment(articleId: $article, parentId: $parent, body: $body) {
                 id parentId body
               }
             }
             """,
-            variable_values={"article": self.comment.article_id, "parent": target_id},
+            variable_values={"article": self.comment.article_id, "parent": target_id, "body": body},
             context_value=GraphQLContext(db=self.db, user=self.other_user),
         )
+
+    def test_censor_before_saving_comments_and_replies(self):
+        for parent in (None, self.comment.id):
+            posted = self._reply(parent, "Film ini f.u.c.k!").data["addComment"]
+            self.assertEqual(posted["body"], "Film ini ****!")
+            self.assertEqual(self.db.get(Comment, posted["id"]).body, posted["body"])
 
     def test_nested_reply_stays_in_original_thread(self):
         first = self._reply(self.comment.id).data["addComment"]

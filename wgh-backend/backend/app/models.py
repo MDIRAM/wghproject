@@ -13,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.moderation import censor
 
 
 def utcnow() -> datetime:
@@ -34,6 +35,19 @@ class User(Base):
     )
     hashed_password: Mapped[str] = mapped_column(String(256), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(80))
+    custom_avatar: Mapped[str | None] = mapped_column(String(500))
+
+    @property
+    def public_name(self) -> str:
+        if self.display_name:
+            return self.display_name
+        return self.username if censor(self.username) == self.username else f"Member {self.id}"
+
+    @property
+    def public_avatar(self) -> str | None:
+        return self.custom_avatar or self.avatar_url
+
     google_sub: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False

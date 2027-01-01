@@ -70,6 +70,10 @@ def _migrate_legacy_schema() -> None:
                 )
                 columns.remove("name")
                 columns.add("username")
+            if "display_name" not in columns:
+                connection.exec_driver_sql("ALTER TABLE users ADD COLUMN display_name VARCHAR(80) NULL")
+            if "custom_avatar" not in columns:
+                connection.exec_driver_sql("ALTER TABLE users ADD COLUMN custom_avatar VARCHAR(500) NULL")
             if "hashed_password" not in columns:
                 connection.exec_driver_sql(
                     "ALTER TABLE users ADD COLUMN hashed_password VARCHAR(256) NOT NULL DEFAULT ''"

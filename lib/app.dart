@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'screens/article_screen.dart';
+import 'screens/edit_profile_screen.dart';
+import 'services/update_check.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/search_screen.dart';
@@ -35,6 +37,10 @@ class _WghAppState extends State<WghApp> {
   void initState() {
     super.initState();
     _authService.addListener(_handleAuthChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = _navigatorKey.currentState;
+      if (navigator != null) checkForUpdate(navigator);
+    });
   }
 
   @override
@@ -228,6 +234,11 @@ class _AppShellState extends State<_AppShell> {
         ),
         ProfileScreen(
           user: widget.authService.currentUser,
+          onEdit: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => EditProfileScreen(auth: widget.authService),
+            ),
+          ),
           articleService: widget.articleService,
           refreshVersion: widget.bookmarkRefreshVersion,
           onSignIn: () => widget.onRequireLogin(),

@@ -12,9 +12,9 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    username: str
+    username: str = Field(validation_alias="public_name")
     email: str
-    avatar_url: str | None
+    avatar_url: str | None = Field(validation_alias="public_avatar")
     created_at: datetime
 
 

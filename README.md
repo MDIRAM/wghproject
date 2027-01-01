@@ -1,15 +1,23 @@
 # WGH Entertainment
 
-## Menjalankan aplikasi
+WGH Entertainment adalah aplikasi Android untuk membaca berita dan ulasan game serta film. Baca sebagai tamu atau masuk dengan Google untuk menyimpan artikel dan ikut berdiskusi.
+
+[Buka halaman unduhan WGH Entertainment](https://wghcenter.site/)
+
+## Fitur
+
+- **Today** menampilkan berita dan ulasan terbaru dari kategori game dan film.
+- **Games** menampilkan berita dan ulasan game. **Movies** menampilkan berita dan ulasan film.
+- **Pencarian** mengutamakan nama game atau film dan juga mendukung pencarian berdasarkan judul artikel.
+- **Bookmark dan komentar** tersedia setelah masuk dengan Google. Balasan komentar bisa dibuka di bawah komentar induknya.
+
+## Menjalankan aplikasi di lokal
 
 1. Jalankan backend dari `wgh-backend/` sesuai petunjuk di [README backend](./wgh-backend/README.md).
-2. Jalankan `flutter pub get`.
+2. Dari folder utama proyek, jalankan `flutter pub get`.
 3. Jalankan aplikasi dengan `flutter run`.
 
-URL API diatur di `lib/core/api_config.dart`: Android Emulator memakai
-`http://10.0.2.2:8000`; Web dan desktop memakai `http://127.0.0.1:8000`.
-GraphQL menggunakan `/graphql`, sedangkan autentikasi dan upload menggunakan
-`/api/v1`.
+Android Emulator terhubung ke backend lokal melalui `http://10.0.2.2:8000`. Flutter Web dan desktop memakai `http://127.0.0.1:8000`. Konfigurasi ini ada di [api_config.dart](./lib/core/api_config.dart).
 
 Jika Android Emulator di Windows tidak bisa menjangkau port Docker, gunakan
 ADB reverse sebelum menjalankan aplikasi:
@@ -20,18 +28,4 @@ flutter run `
   --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-Google Sign-In mengambil Web OAuth Client ID dari backend melalui
-`GET /api/v1/auth/google-config`, jadi `flutter run` biasa tidak memerlukan
-`--dart-define` tambahan. Backend harus memiliki `GOOGLE_CLIENT_ID` di
-`wgh-backend/.env`. Daftarkan juga Android OAuth client dengan package name
-aplikasi dan SHA-1 signing key. Panduan rinci ada di
-[README backend](./wgh-backend/README.md).
-
-Feed memiliki tab **Games** untuk berita game, **Game Reviews** khusus review
-game, dan **Movies** untuk berita serta review film. Review film tetap memiliki
-skor di artikelnya sendiri dan tidak muncul di tab Game Reviews. Artikel
-walkthrough lama disimpan tetapi tidak ditampilkan di feed.
-
-Pilih **Guest** untuk membaca tanpa akun atau **Continue with Google** untuk
-menyimpan bookmark dan berkomentar. Akun dibuat setelah backend memverifikasi
-Google ID token.
+Untuk konfigurasi Google Sign-In, endpoint API, dan panduan deployment, lihat [README backend](./wgh-backend/README.md).

@@ -1,3 +1,5 @@
+import '../core/api_config.dart';
+
 class User {
   const User({
     required this.id,
@@ -19,7 +21,9 @@ class User {
     id: json['id'] as int,
     username: json['username'] as String,
     email: json['email'] as String,
-    avatarUrl: json['avatar_url'] as String?,
+    avatarUrl: json['avatar_url'] == null
+        ? null
+        : ApiConfig.resolveImageUrl(json['avatar_url'] as String),
     createdAt: DateTime.parse(json['created_at'] as String),
   );
 

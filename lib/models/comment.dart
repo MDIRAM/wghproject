@@ -1,3 +1,5 @@
+import '../core/api_config.dart';
+
 class Comment {
   const Comment({
     required this.id,
@@ -30,7 +32,9 @@ class Comment {
     userId: json['userId'] as int,
     username: json['username'] as String,
     userInitials: json['userInitials'] as String,
-    avatarUrl: json['avatarUrl'] as String?,
+    avatarUrl: json['avatarUrl'] == null
+        ? null
+        : ApiConfig.resolveImageUrl(json['avatarUrl'] as String),
     body: json['body'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String),
   );

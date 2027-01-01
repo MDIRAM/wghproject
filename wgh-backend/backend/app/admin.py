@@ -282,6 +282,8 @@ class UserAdmin(ModelView, model=User):
     form_excluded_columns = [
         User.bookmarks,
         User.comments,
+        User.display_name,
+        User.custom_avatar,
         User.hashed_password,
         User.google_sub,
     ]
@@ -314,14 +316,14 @@ class CommentAdmin(ModelView, model=Comment):
     column_searchable_list = [Comment.body]
     column_sortable_list = [Comment.created_at]
     column_formatters = {
-        Comment.user: lambda model, _: model.user.username,
+        Comment.user: lambda model, _: model.user.public_name,
         Comment.article: lambda model, _: model.article.title,
         Comment.body: lambda model, _: (
             model.body if len(model.body) <= 140 else f"{model.body[:137]}..."
         ),
     }
     column_formatters_detail = {
-        Comment.user: lambda model, _: f"{model.user.username} ({model.user.email})",
+        Comment.user: lambda model, _: f"{model.user.public_name} ({model.user.email})",
         Comment.article: lambda model, _: model.article.title,
         Comment.body: lambda model, _: model.body,
     }

@@ -11,6 +11,7 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.user,
+    this.onEdit,
     required this.articleService,
     required this.refreshVersion,
     required this.onSignIn,
@@ -21,6 +22,7 @@ class ProfileScreen extends StatefulWidget {
   });
 
   final User? user;
+  final VoidCallback? onEdit;
   final ArticleService articleService;
   final int refreshVersion;
   final VoidCallback onSignIn;
@@ -145,6 +147,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
                   ),
+                  if (user != null && widget.onEdit != null) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: widget.onEdit,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit Profil'),
+                    ),
+                  ],
                   const SizedBox(height: 25),
                   Divider(height: 1, color: AppTheme.borderFor(context)),
                   const SizedBox(height: 26),

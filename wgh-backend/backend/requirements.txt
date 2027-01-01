@@ -14,3 +14,4 @@ itsdangerous
 qdrant-client
 fastembed
 greenlet
+Pillow>=11

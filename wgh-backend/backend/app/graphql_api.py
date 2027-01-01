@@ -14,6 +14,8 @@ from strawberry.types import Info
 from app.auth import get_optional_user
 from app.database import get_db
 from app.models import Article, Bookmark, Comment, User
+from app.moderation import censor
+from app.profile import save_profile
 
 PUBLIC_ARTICLE_TYPES = ("news", "review")
 
@@ -65,18 +67,19 @@ class GraphQLContext(BaseContext):
 
 
 def _comment_type(comment: Comment) -> CommentType:
+    name = comment.user.public_name
     initials = "".join(
-        word[0] for word in comment.user.username.split()[:2] if word
+        word[0] for word in name.split()[:2] if word
     ).upper()
     return CommentType(
         id=comment.id,
         parent_id=comment.parent_id,
         article_id=comment.article_id,
         user_id=comment.user_id,
-        username=comment.user.username,
-        user_initials=initials or comment.user.username[:1].upper(),
-        avatar_url=comment.user.avatar_url,
-        body=comment.body,
+        username=name,
+        user_initials=initials or name[:1].upper(),
+        avatar_url=comment.user.public_avatar,
+        body=censor(comment.body),
         created_at=comment.created_at,
     )
 
@@ -231,7 +234,25 @@ class Query:
 
 
 @strawberry.type
+class ProfileType:
+    id: int
+    username: str
+    avatar_url: str | None
+
+
+@strawberry.type
 class Mutation:
+    @strawberry.mutation
+    def update_profile(
+        self, info: Info[GraphQLContext, None], name: str,
+        photo: str | None = None, reset: bool = False,
+    ) -> ProfileType:
+        owner = info.context.user
+        if owner is None:
+            raise GraphQLError("Masuk untuk mengubah profil.")
+        user = save_profile(info.context.db, owner, name, photo, reset)
+        return ProfileType(id=user.id, username=user.public_name, avatar_url=user.public_avatar)
+
     @strawberry.mutation
     def toggle_bookmark(
         self, info: Info[GraphQLContext, None], article_id: int
@@ -287,13 +308,13 @@ class Mutation:
             # Replies to replies stay under the same top-level comment.
             if target.parent_id is not None:
                 parent_id = target.parent_id
-                clean_body = f"@{target.user.username} {clean_body}"
+                clean_body = f"@{target.user.public_name} {clean_body}"
 
         comment = Comment(
             parent_id=parent_id,
             article_id=article_id,
             user_id=user.id,
-            body=clean_body,
+            body=censor(clean_body),
         )
         db.add(comment)
         try:

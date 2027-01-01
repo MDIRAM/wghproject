@@ -113,6 +113,22 @@ class AuthService extends ChangeNotifier {
     return _saveAuthResponse(response);
   }
 
+  Future<void> applyProfile(Map<String, dynamic> profile) async {
+    final preferences = await SharedPreferences.getInstance();
+    final user = currentUser;
+    if (user == null || user.id != profile['id']) {
+      throw const ApiException('Sesi berubah. Silakan masuk lagi.');
+    }
+    final updated = User.fromJson({
+      ...user.toJson(),
+      'username': profile['username'],
+      'avatar_url': profile['avatarUrl'],
+    });
+    currentUser = updated;
+    notifyListeners();
+    await preferences.setString(_userKey, jsonEncode(updated.toJson()));
+  }
+
   Future<void> logout() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_tokenKey);
